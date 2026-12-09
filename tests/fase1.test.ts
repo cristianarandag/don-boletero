@@ -1,0 +1,518 @@
+/**
+ * Pruebas obligatorias de la Fase 1 (documento "Don Boletero — Diseño técnico v1").
+ * Corren contra un Postgres real en memoria (PGlite) con las migraciones de supabase/migrations.
+ * Importes en centavos: $10,000.00 = 1_000_000.
+ */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import type { PGlite } from "@electric-sql/pglite";
+import {
+  boletosDe,
+  compra,
+  contacto,
+  crearFuncion,
+  nuevaBase,
+  plataforma,
+  resumen,
+  uno,
+  valor,
+  venta,
+} from "./db";
+
+let db: PGlite;
+let funcion: string;
+let tm: string;
+let cliente: string;
+
+beforeEach(async () => {
+  db = await nuevaBase();
+  funcion = await crearFuncion(db);
+  tm = await plataforma(db);
+  cliente = await contacto(db);
+});
+
+afterEach(async () => {
+  await db.close();
+});
+
+const ENERO = ["2027-01-01", "2027-01-31"] as const;
+
+/**
+ * Caso base del documento: inversión $100,000 (40 boletos de $2,500), ventas $120,000
+ * (30 boletos), inventario sin vender con costo de $25,000 (10 boletos).
+ */
+async function casoBase(fechaCompra = "2027-01-01", fechaVenta = "2027-01-01") {
+  const c = await compra(db, {
+    funcion_id: funcion, plataforma_id: tm, fecha_real: fechaCompra,
+    seccion: "PB", fila: "1", cantidad: 40, costo_total_cent: 10_000_000,
+  });
+  const boletos = await boletosDe(db, c);
+  await venta(db, {
+    funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: fechaVenta,
+    boleto_ids: boletos.slice(0, 30).map((b) => b.id), total_neto_cent: 12_000_000, pago: "completo",
+  });
+  return { compraId: c, boletos };
+}
+
+describe("1. Registro de compras múltiples", () => {
+  test("NA18, fila 15, asientos 5 al 10, $10,000 → 6 boletos que suman exactamente $10,000.00", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 5, asiento_hasta: 10, costo_total_cent: 1_000_000,
+    });
+    const boletos = await boletosDe(db, c);
+    expect(boletos.map((b) => b.asiento)).toEqual(["5", "6", "7", "8", "9", "10"]);
+    expect(boletos.map((b) => b.costo_cent)).toEqual([166_667, 166_667, 166_667, 166_667, 166_666, 166_666]);
+    expect(boletos.reduce((s, b) => s + b.costo_cent, 0)).toBe(1_000_000);
+    expect(await valor(db, `select folio_interno from compras where id = $1`, [c])).toMatch(/^C-\d{5}$/);
+  });
+
+  test("los gastos directos se reparten junto con el costo", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "PB", fila: "2", cantidad: 3, costo_unitario_cent: 100_000, gastos_directos_cent: 10_000,
+    });
+    const boletos = await boletosDe(db, c);
+    expect(boletos.map((b) => b.costo_cent)).toEqual([103_334, 103_333, 103_333]);
+    expect(boletos.every((b) => b.asiento === null)).toBe(true);
+  });
+
+  test("un borrador no crea boletos ni cuenta en la inversión hasta confirmarse", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "PB", fila: "3", cantidad: 2, costo_total_cent: 500_000, estado: "borrador",
+    });
+    expect(await boletosDe(db, c)).toHaveLength(0);
+    expect((await resumen(db, ...ENERO)).inversion_cent).toBe(0);
+    await db.query(`select confirmar_compra($1)`, [c]);
+    expect(await boletosDe(db, c)).toHaveLength(2);
+    expect((await resumen(db, ...ENERO)).inversion_cent).toBe(500_000);
+  });
+});
+
+describe("2. Inventario individual", () => {
+  test("cada boleto tiene id, costo, estado e historial propios, y la sección y fila quedan guardadas", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 5, asiento_hasta: 10, costo_total_cent: 1_000_000,
+    });
+    const boletos = await boletosDe(db, c);
+    expect(new Set(boletos.map((b) => b.id)).size).toBe(6);
+    expect(boletos.every((b) => b.estado === "disponible")).toBe(true);
+    expect(await valor(db, `select count(*)::int from boleto_movimientos where boleto_id = any($1)`, [boletos.map((b) => b.id)])).toBe(6);
+    expect(await valor(db, `select count(*)::int from secciones_recinto where seccion = 'NA18'`)).toBe(1);
+    expect(await valor(db, `select count(*)::int from filas_recinto where seccion = 'NA18' and fila = '15'`)).toBe(1);
+  });
+
+  test("no se puede registrar dos veces el mismo asiento en la misma función", async () => {
+    const datos = {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 5, asiento_hasta: 6, costo_total_cent: 200_000,
+    };
+    await compra(db, datos);
+    await expect(compra(db, datos)).rejects.toThrow(/boletos_asiento_unico/);
+  });
+});
+
+describe("3. Ventas de boletos de distintas compras", () => {
+  test("una venta con 2 boletos de la compra A y 2 de la B guarda 4 asignaciones con su precio", async () => {
+    const a = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 2, costo_total_cent: 300_000,
+    });
+    const b = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-04",
+      seccion: "NA20", fila: "3", asiento_desde: 1, asiento_hasta: 2, costo_total_cent: 340_000,
+    });
+    const ids = [...(await boletosDe(db, a)), ...(await boletosDe(db, b))].map((x) => x.id);
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: ids, total_neto_cent: 900_000, pago: "completo",
+    });
+    const filas = await db.query<{ n: number; total: number }>(
+      `select count(*)::int as n, sum(precio_asignado_cent)::int as total from venta_boletos where venta_id = $1`, [v]);
+    expect(filas.rows[0]).toEqual({ n: 4, total: 900_000 });
+    expect(await valor(db, `select count(*)::int from boletos where id = any($1) and estado = 'vendido'`, [ids])).toBe(4);
+  });
+});
+
+describe("4. Prevención de doble venta", () => {
+  test("vender un boleto ya vendido se rechaza y no deja ninguna venta a medias", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 5, asiento_hasta: 6, costo_total_cent: 300_000,
+    });
+    const [b1] = await boletosDe(db, c);
+    const datos = {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: [b1.id], total_neto_cent: 200_000, pago: "completo",
+    };
+    await venta(db, datos);
+    await expect(venta(db, datos)).rejects.toThrow(/ya no están disponibles/);
+    expect(await valor(db, `select count(*)::int from ventas`)).toBe(1);
+  });
+
+  test("la base de datos impide dos asignaciones activas del mismo boleto", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 5, asiento_hasta: 5, costo_total_cent: 150_000,
+    });
+    const [b] = await boletosDe(db, c);
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: [b.id], total_neto_cent: 200_000, pago: "completo",
+    });
+    await expect(
+      db.query(`insert into venta_boletos (venta_id, boleto_id, precio_asignado_cent) values ($1, $2, 1)`, [v, b.id]),
+    ).rejects.toThrow(/venta_boletos_un_activo/);
+  });
+});
+
+describe("5. Apartados", () => {
+  test("un apartado de 15 minutos pasa a revisión al vencer y el boleto no se libera solo", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 9, asiento_hasta: 10, costo_total_cent: 300_000,
+    });
+    const ids = (await boletosDe(db, c)).map((b) => b.id);
+    const t0 = "2027-01-05T12:00:00-06:00";
+    await db.query(`select apartar($1::uuid[], 15, $2, $3::timestamptz)`, [ids, cliente, t0]);
+    expect(await valor(db, `select count(*)::int from boletos where id = any($1) and estado = 'apartado'`, [ids])).toBe(2);
+
+    expect(await valor(db, `select revisar_apartados('2027-01-05T12:10:00-06:00')`)).toBe(0);
+    expect(await valor(db, `select revisar_apartados('2027-01-05T12:16:00-06:00')`)).toBe(2);
+    expect(await valor(db, `select count(*)::int from apartados where estado = 'en_revision'`)).toBe(2);
+    expect(await valor(db, `select count(*)::int from boletos where id = any($1) and estado = 'apartado'`, [ids])).toBe(2);
+
+    const [ap1, ap2] = (await db.query<{ id: string }>(`select id from apartados order by boleto_id`)).rows;
+    await db.query(`select liberar_apartado($1)`, [ap1.id]);
+    await db.query(`select extender_apartado($1, 30, '2027-01-05T12:20:00-06:00')`, [ap2.id]);
+    expect(await valor(db, `select count(*)::int from boletos where id = any($1) and estado = 'disponible'`, [ids])).toBe(1);
+    expect(await valor(db, `select estado from apartados where id = $1`, [ap2.id])).toBe("activo");
+  });
+
+  test("vender un boleto apartado confirma el apartado", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 9, asiento_hasta: 9, costo_total_cent: 150_000,
+    });
+    const [b] = await boletosDe(db, c);
+    await db.query(`select apartar($1::uuid[], null, $2)`, [[b.id], cliente]);
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: [b.id], total_neto_cent: 200_000, pago: "completo",
+    });
+    expect(await uno(db, `select estado, venta_id from apartados`)).toEqual({ estado: "confirmado", venta_id: v });
+  });
+});
+
+describe("6. Ventas pendientes por conseguir", () => {
+  test("4 boletos a $3,000 sin asignar no suman ventas; al asignar 2, suman $6,000", async () => {
+    const v = await valor<string>(db, `select registrar_venta_por_conseguir($1::jsonb)`, [JSON.stringify({
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      compromisos: [{ zona: "NA18", cantidad: 4, precio_unitario_cent: 300_000, fecha_compromiso: "2027-02-01" }],
+    })]);
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(0);
+    expect(await valor(db, `select monto_pendiente_cent::int from v_por_conseguir`)).toBe(1_200_000);
+
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-06",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 2, costo_total_cent: 400_000,
+    });
+    const ids = (await boletosDe(db, c)).map((b) => b.id);
+    const k = await valor<string>(db, `select id from venta_compromisos where venta_id = $1`, [v]);
+    await db.query(`select asignar_boletos($1, $2::uuid[])`, [k, ids]);
+
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(600_000);
+    expect(await valor(db, `select estado from ventas where id = $1`, [v])).toBe("por_conseguir");
+    expect(await uno(db, `select faltan, monto_pendiente_cent::int as monto from v_por_conseguir`)).toEqual({ faltan: 2, monto: 600_000 });
+    expect(await valor(db, `select count(*)::int from boletos where estado = 'disponible'`)).toBe(0);
+  });
+
+  test("al cubrir todo el compromiso la venta queda confirmada; no se puede asignar de más", async () => {
+    const v = await valor<string>(db, `select registrar_venta_por_conseguir($1::jsonb)`, [JSON.stringify({
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      compromisos: [{ zona: "NA18", cantidad: 2, precio_unitario_cent: 300_000 }],
+    })]);
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-06",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 3, costo_total_cent: 600_000,
+    });
+    const ids = (await boletosDe(db, c)).map((b) => b.id);
+    const k = await valor<string>(db, `select id from venta_compromisos where venta_id = $1`, [v]);
+    await expect(db.query(`select asignar_boletos($1, $2::uuid[])`, [k, ids])).rejects.toThrow(/compromiso es de 2/);
+    await db.query(`select asignar_boletos($1, $2::uuid[])`, [k, ids.slice(0, 2)]);
+    expect(await valor(db, `select estado from ventas where id = $1`, [v])).toBe("confirmada");
+  });
+});
+
+describe("7. Ventas a crédito", () => {
+  test("una venta de $8,000 a crédito suma $8,000 a ventas y $0 a cobrado", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 4, costo_total_cent: 600_000,
+    });
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: (await boletosDe(db, c)).map((b) => b.id), total_neto_cent: 800_000, pago: "credito",
+      vence_cobro: "2027-01-20",
+    });
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(800_000);
+    expect(await uno(db, `select cobrado_cent::int as cobrado, saldo_cent::int as saldo from v_cuentas_por_cobrar where venta_id = $1`, [v]))
+      .toEqual({ cobrado: 0, saldo: 800_000 });
+  });
+});
+
+describe("8. Pagos parciales", () => {
+  test("abonos de $3,000 y $2,000 dejan $3,000 de saldo; un abono mayor al saldo se rechaza", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 4, costo_total_cent: 600_000,
+    });
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: (await boletosDe(db, c)).map((b) => b.id), total_neto_cent: 800_000,
+      pago: "abono", abono_cent: 300_000,
+    });
+    await db.query(`select registrar_pago($1, 200000, '2027-01-10')`, [v]);
+    expect(await valor(db, `select saldo_cent::int from v_cuentas_por_cobrar where venta_id = $1`, [v])).toBe(300_000);
+    await expect(db.query(`select registrar_pago($1, 400000, '2027-01-12')`, [v])).rejects.toThrow(/excede el saldo/);
+    await db.query(`select registrar_pago($1, 300000, '2027-01-12')`, [v]);
+    expect(await valor(db, `select count(*)::int from v_cuentas_por_cobrar`)).toBe(0);
+  });
+});
+
+describe("9. Recuperación de inversión", () => {
+  test("inversión $100,000 y ventas $120,000 → 120%", async () => {
+    await casoBase();
+    const r = await resumen(db, ...ENERO);
+    expect(r.inversion_cent).toBe(10_000_000);
+    expect(r.ventas_cent).toBe(12_000_000);
+    expect(r.recuperacion_pct).toBe(120);
+  });
+
+  test("con inversión $0 la recuperación no aplica (no se divide entre cero)", async () => {
+    const r = await resumen(db, ...ENERO);
+    expect(r.recuperacion_pct).toBeNull();
+    expect(r.margen_pct).toBeNull();
+  });
+});
+
+describe("10. Resultado global", () => {
+  test("caso base → $20,000; con una venta extra de $2,500 → $22,500", async () => {
+    const { boletos } = await casoBase();
+    expect((await resumen(db, ...ENERO)).resultado_cent).toBe(2_000_000);
+    expect(await valor(db, `select costo_inventario_sin_vender()::int`)).toBe(2_500_000);
+
+    await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-02",
+      boleto_ids: [boletos[30].id], total_neto_cent: 250_000, pago: "completo",
+    });
+    const r = await resumen(db, ...ENERO);
+    expect(r.inversion_cent).toBe(10_000_000); // el costo del boleto ya estaba en la inversión
+    expect(r.ventas_cent).toBe(12_250_000);
+    expect(r.resultado_cent).toBe(2_250_000);
+    expect(r.recuperacion_pct).toBe(122.5);
+  });
+
+  test("conciliación: margen realizado − costo del inventario sin vender = resultado global", async () => {
+    await casoBase();
+    const realizado = await valor<number>(db, `select margen_realizado('2027-01-01', '2027-01-31')::int`);
+    const sinVender = await valor<number>(db, `select costo_inventario_sin_vender()::int`);
+    expect(realizado).toBe(4_500_000);
+    expect(realizado - sinVender).toBe((await resumen(db, ...ENERO)).resultado_cent);
+  });
+});
+
+describe("11. Margen sobre ventas", () => {
+  test("caso base → 16.67%; con la venta extra → 18.37%", async () => {
+    const { boletos } = await casoBase();
+    expect((await resumen(db, ...ENERO)).margen_pct).toBe(16.67);
+    await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-02",
+      boleto_ids: [boletos[30].id], total_neto_cent: 250_000, pago: "completo",
+    });
+    expect((await resumen(db, ...ENERO)).margen_pct).toBe(18.37);
+  });
+});
+
+describe("12. Promedio diario", () => {
+  test("resultado acumulado de $100,000 al 20 de enero → $5,000 diarios", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-05",
+      seccion: "PB", fila: "1", cantidad: 10, costo_total_cent: 10_000_000,
+    });
+    await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-10",
+      boleto_ids: (await boletosDe(db, c)).map((b) => b.id), total_neto_cent: 20_000_000, pago: "completo",
+    });
+    const r = await resumen(db, "2027-01-01", "2027-01-20");
+    expect(r.resultado_cent).toBe(10_000_000);
+    expect(r.dias).toBe(20);
+    expect(r.promedio_diario_cent).toBe(500_000);
+  });
+
+  test("una operación capturada días después recalcula el promedio histórico", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-05",
+      seccion: "PB", fila: "1", cantidad: 2, costo_total_cent: 200_000,
+    });
+    const antes = (await resumen(db, "2027-01-01", "2027-01-10")).promedio_diario_cent;
+    await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-06",
+      boleto_ids: (await boletosDe(db, c)).map((b) => b.id), total_neto_cent: 400_000, pago: "completo",
+    });
+    expect(antes).toBe(-20_000);
+    expect((await resumen(db, "2027-01-01", "2027-01-10")).promedio_diario_cent).toBe(20_000);
+  });
+});
+
+describe("13. Migración estadística 2026 → 2027", () => {
+  test("compras del 9, 20 y 30 de diciembre de 2026 cuentan el 1 de enero de 2027; la del 3 de enero se queda", async () => {
+    for (const [fecha, fila] of [["2026-12-09", "1"], ["2026-12-20", "2"], ["2026-12-30", "3"], ["2027-01-03", "4"]]) {
+      await compra(db, {
+        funcion_id: funcion, plataforma_id: tm, fecha_real: fecha,
+        seccion: "PB", fila, cantidad: 1, costo_total_cent: 100_000,
+      });
+    }
+    const filas = await db.query<{ fecha_real: string; fecha_estadistica: string; es_apertura: boolean }>(
+      `select fecha_real::text, fecha_estadistica::text, es_apertura from compras order by fecha_real`);
+    expect(filas.rows).toEqual([
+      { fecha_real: "2026-12-09", fecha_estadistica: "2027-01-01", es_apertura: true },
+      { fecha_real: "2026-12-20", fecha_estadistica: "2027-01-01", es_apertura: true },
+      { fecha_real: "2026-12-30", fecha_estadistica: "2027-01-01", es_apertura: true },
+      { fecha_real: "2027-01-03", fecha_estadistica: "2027-01-03", es_apertura: false },
+    ]);
+    // Por fecha real, diciembre conserva sus compras; por fecha estadística, queda vacío.
+    expect((await resumen(db, "2026-12-01", "2026-12-31", true)).inversion_cent).toBe(300_000);
+    expect((await resumen(db, "2026-12-01", "2026-12-31")).inversion_cent).toBe(0);
+  });
+
+  test("arranque: resultado $20,000 de diciembre → $20,000 diarios al 1 de enero y $10,000 al 2", async () => {
+    await casoBase("2026-12-15", "2026-12-28");
+    const serie = await db.query<{ fecha: string; promedio: number; acumulado: number }>(
+      `select fecha::text, promedio_diario_cent::float8 as promedio, resultado_acumulado_cent::int as acumulado
+       from serie_diaria('2027-01-01', '2027-01-02')`);
+    expect(serie.rows).toEqual([
+      { fecha: "2027-01-01", promedio: 2_000_000, acumulado: 2_000_000 },
+      { fecha: "2027-01-02", promedio: 1_000_000, acumulado: 2_000_000 },
+    ]);
+  });
+});
+
+describe("14. Cancelaciones y devoluciones", () => {
+  test("anular una venta de $5,000 baja las ventas en $5,000 y regresa sus boletos a disponible", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 2, costo_total_cent: 300_000,
+    });
+    const ids = (await boletosDe(db, c)).map((b) => b.id);
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: ids, total_neto_cent: 500_000, pago: "completo",
+    });
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(500_000);
+    await db.query(`select anular_venta($1, 'El cliente se arrepintió')`, [v]);
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(0);
+    expect(await valor(db, `select count(*)::int from boletos where id = any($1) and estado = 'disponible'`, [ids])).toBe(2);
+    expect(await valor(db, `select count(*)::int from ajustes where tipo = 'anulacion'`)).toBe(1);
+    // Los boletos se pueden volver a vender.
+    await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-06",
+      boleto_ids: ids, total_neto_cent: 450_000, pago: "completo",
+    });
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(450_000);
+  });
+
+  test("un reembolso del 80% sobre una compra de $10,000 registra $2,000 de pérdida", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "PB", fila: "1", cantidad: 4, costo_total_cent: 1_000_000,
+    });
+    await db.query(`select anular_compra($1, 'Evento cancelado')`, [c]);
+    await db.query(`select registrar_perdida('compras', $1, 200000, '2027-01-15', 'Reembolso parcial del 80%')`, [c]);
+    const r = await resumen(db, ...ENERO);
+    expect(r.inversion_cent).toBe(0);
+    expect(r.gastos_cent).toBe(200_000);
+    expect(r.resultado_cent).toBe(-200_000);
+  });
+
+  test("las operaciones financieras no se pueden borrar", async () => {
+    await casoBase();
+    await expect(db.query(`delete from compras`)).rejects.toThrow(/anúlalas/);
+    await expect(db.query(`delete from ventas`)).rejects.toThrow(/anúlalas/);
+  });
+});
+
+describe("15. Conciliación de costos", () => {
+  test("la suma de costos por boleto es igual al costo total de cada compra", async () => {
+    for (const [total, n] of [[1_000_000, 6], [999_999, 7], [100, 3], [12_345_678, 11]]) {
+      await compra(db, {
+        funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+        seccion: "PB", fila: String(n), cantidad: n, costo_total_cent: total, gastos_directos_cent: 1,
+      });
+    }
+    const descuadres = await valor<number>(db, `
+      select count(*)::int from compras c
+      where c.costo_total_cent + c.gastos_directos_cent <> (select sum(costo_cent) from boletos b where b.compra_id = c.id)`);
+    expect(descuadres).toBe(0);
+  });
+});
+
+describe("16. Prevención de doble contabilización", () => {
+  test("vender un boleto no vuelve a descontar su costo", async () => {
+    const { boletos } = await casoBase();
+    const antes = (await resumen(db, ...ENERO)).inversion_cent;
+    await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-03",
+      boleto_ids: [boletos[31].id], total_neto_cent: 1, pago: "completo",
+    });
+    expect((await resumen(db, ...ENERO)).inversion_cent).toBe(antes);
+  });
+
+  test("una recarga cuenta como gasto una sola vez", async () => {
+    const linea = await valor<string>(db, `insert into lineas (numero, compania) values ('8100000000', 'Telcel') returning id`);
+    await db.query(`select registrar_recarga($1, 10000, '2027-01-05')`, [linea]);
+    await expect(db.query(`select registrar_recarga($1, 10000, '2027-01-05')`, [linea])).rejects.toThrow(/gastos_recarga_unica/);
+    expect((await resumen(db, ...ENERO)).gastos_cent).toBe(10_000);
+    expect(await valor(db, `select proxima_recarga::text from lineas where id = $1`, [linea])).toBe("2027-02-04");
+  });
+
+  test("las ventas por conseguir sin boletos no suman, y al asignar no se duplican", async () => {
+    const v = await valor<string>(db, `select registrar_venta_por_conseguir($1::jsonb)`, [JSON.stringify({
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      compromisos: [{ zona: "PB", cantidad: 1, precio_unitario_cent: 300_000 }],
+    })]);
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-06",
+      seccion: "PB", fila: "9", cantidad: 1, costo_total_cent: 200_000,
+    });
+    const k = await valor<string>(db, `select id from venta_compromisos where venta_id = $1`, [v]);
+    await db.query(`select asignar_boletos($1, $2::uuid[])`, [k, (await boletosDe(db, c)).map((b) => b.id)]);
+    const r = await resumen(db, ...ENERO);
+    expect([r.inversion_cent, r.ventas_cent, r.resultado_cent]).toEqual([200_000, 300_000, 100_000]);
+  });
+});
+
+describe("Búsqueda y entregas", () => {
+  test("\"bad bunny mty\" encuentra Bad Bunny Monterrey", async () => {
+    await crearFuncion(db, "Coldplay Ciudad de México");
+    const r = await db.query<{ nombre: string }>(`select nombre from buscar_eventos('bad bunny mty')`);
+    expect(r.rows[0].nombre).toBe("Bad Bunny Monterrey");
+  });
+
+  test("una venta queda pendiente de entrega hasta marcarla, con entrega parcial", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 3, costo_total_cent: 300_000,
+    });
+    const ids = (await boletosDe(db, c)).map((b) => b.id);
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: ids, total_neto_cent: 600_000, pago: "completo",
+    });
+    expect(await valor(db, `select boletos_por_entregar from v_por_entregar where venta_id = $1`, [v])).toBe(3);
+    expect(await valor(db, `select marcar_entrega($1, $2::uuid[])`, [v, ids.slice(0, 2)])).toBe("parcial");
+    expect(await valor(db, `select marcar_entrega($1)`, [v])).toBe("entregada");
+    expect(await valor(db, `select count(*)::int from v_por_entregar`)).toBe(0);
+  });
+});
