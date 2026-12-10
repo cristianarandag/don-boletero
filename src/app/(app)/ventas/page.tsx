@@ -6,6 +6,7 @@ import { consulta, db, rpc } from "@/lib/datos";
 import { diasHasta, fechaCorta, fechaHoraCorta, hoyMty } from "@/lib/fechas";
 import { aCentavos } from "@/lib/finanzas";
 import { Aviso, Cargando, Monto, Pantalla, Tarjeta, claseInput } from "@/components/ui";
+import { EditarVenta } from "@/components/EditarVenta";
 
 type Pestaña = "entregar" | "cobrar" | "apartados" | "conseguir" | "todas";
 
@@ -23,6 +24,7 @@ type VentaBoleto = {
 type VentaDetalle = {
   id: string; folio_interno: string; folio_externo: string | null; total_neto_cent: number; fecha_real: string;
   canal: "directa" | "plataforma"; estado: string; estado_entrega: string;
+  contacto_id: string | null; vence_cobro: string | null;
   comprador_nombre: string | null; comprador_correo: string | null; comprador_telefono: string | null;
   contactos: { nombre: string; telefono: string | null } | null; plataformas: { nombre: string } | null;
   funciones: { id: string; fecha_hora: string; eventos: { nombre: string }; };
@@ -30,7 +32,7 @@ type VentaDetalle = {
 };
 
 const SELECT_VENTA =
-  "id, folio_interno, folio_externo, canal, estado, estado_entrega, comprador_nombre, comprador_correo, comprador_telefono, total_neto_cent, fecha_real, " +
+  "id, folio_interno, folio_externo, canal, estado, estado_entrega, contacto_id, vence_cobro, comprador_nombre, comprador_correo, comprador_telefono, total_neto_cent, fecha_real, " +
   "contactos(nombre, telefono), plataformas(nombre), funciones(id, fecha_hora, eventos(nombre)), " +
   "venta_boletos(boleto_id, entregado, activo, precio_asignado_cent, boletos(seccion, fila, asiento, costo_cent, " +
   "compras(id, folio_interno, folio_externo, plataformas(nombre), contactos(nombre), cuentas_plataforma(identificador, correos(email)))))";
@@ -137,8 +139,9 @@ function Fila2({ etiqueta, children }: { etiqueta: string; children: React.React
 }
 
 /** Tarjeta de venta: resumen siempre visible; al tocarla muestra comprador y de qué orden de compra sale cada boleto. */
-function TarjetaVenta({ v, acciones, extra }: { v: VentaDetalle; acciones?: React.ReactNode; extra?: React.ReactNode }) {
+function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; acciones?: React.ReactNode; extra?: React.ReactNode; recargar: () => void }) {
   const [abierta, setAbierta] = useState(false);
+  const [editando, setEditando] = useState(false);
   const activos = v.venta_boletos.filter((b) => b.activo);
   const faltan = activos.filter((b) => !b.entregado).length;
   const dias = diasHasta(v.funciones.fecha_hora);
@@ -226,6 +229,21 @@ function TarjetaVenta({ v, acciones, extra }: { v: VentaDetalle; acciones?: Reac
             <Fila2 etiqueta="Ganancia de estos boletos"><Monto cent={ganancia} className={ganancia < 0 ? "text-[#8A1C1C]" : "text-[#0B6B50]"} /></Fila2>
           </div>
           {extra}
+          {editando ? (
+            <EditarVenta
+              v={{
+                id: v.id, folio_interno: v.folio_interno, canal: v.canal, estado: v.estado, total_neto_cent: v.total_neto_cent,
+                fecha_real: v.fecha_real, folio_externo: v.folio_externo, vence_cobro: v.vence_cobro, contacto_id: v.contacto_id,
+                comprador_nombre: v.comprador_nombre, comprador_correo: v.comprador_correo, comprador_telefono: v.comprador_telefono,
+                funcion_id: v.funciones.id,
+                boletos: activos.map((b) => ({ boleto_id: b.boleto_id, seccion: b.boletos.seccion, fila: b.boletos.fila, asiento: b.boletos.asiento })),
+              }}
+              onCancelar={() => setEditando(false)}
+              onListo={() => { setEditando(false); recargar(); }}
+            />
+          ) : (
+            <button type="button" onClick={() => setEditando(true)} className="min-h-10 rounded-[10px] border border-[#DAD8D1] text-sm font-semibold text-[#0B6B50]">Editar o anular venta</button>
+          )}
         </div>
       )}
       {acciones}
@@ -257,7 +275,7 @@ function PorEntregar({ version, recargar, texto }: { version: number; recargar: 
         const activos = v.venta_boletos.filter((b) => b.activo);
         const faltan = activos.filter((b) => !b.entregado);
         return (
-          <TarjetaVenta key={v.id} v={v} acciones={
+          <TarjetaVenta key={v.id} v={v} recargar={recargar} acciones={
             <>
               {parcial?.venta === v.id && (
                 <div className="flex flex-col gap-1">
@@ -293,7 +311,7 @@ function PorEntregar({ version, recargar, texto }: { version: number; recargar: 
   );
 }
 
-function Todas({ version, texto }: { version: number; recargar: () => void; texto: string }) {
+function Todas({ version, recargar, texto }: { version: number; recargar: () => void; texto: string }) {
   const { datos, error } = useCarga(async () => {
     const ventas = await consulta(db().from("ventas").select(SELECT_VENTA)
       .in("estado", ["confirmada", "por_conseguir"]).order("fecha_real", { ascending: false }).order("creado_en", { ascending: false }).limit(300)) as unknown as VentaDetalle[];
@@ -307,7 +325,7 @@ function Todas({ version, texto }: { version: number; recargar: () => void; text
     <>
       <span className="text-xs text-[#5C6066]">Todas tus ventas, la más reciente primero.</span>
       {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
-      {lista.map((v) => <TarjetaVenta key={v.id} v={v} />)}
+      {lista.map((v) => <TarjetaVenta key={v.id} v={v} recargar={recargar} />)}
     </>
   );
 }
@@ -337,7 +355,7 @@ function PorCobrar({ version, recargar, texto }: { version: number; recargar: ()
       <span className="text-xs text-[#5C6066]">Total por cobrar: <Monto cent={datos.reduce((s, d) => s + d.saldo_cent, 0)} className="font-semibold text-[#16181B]" /></span>
       {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
       {lista.map((d) => (
-        <TarjetaVenta key={d.venta_id} v={d.venta} acciones={
+        <TarjetaVenta key={d.venta_id} v={d.venta} recargar={recargar} acciones={
           <>
             <div className="grid grid-cols-3 gap-2 text-xs text-[#5C6066]">
               <span className="flex flex-col">Total<Monto cent={d.total_neto_cent} className="text-sm font-semibold text-[#16181B]" /></span>

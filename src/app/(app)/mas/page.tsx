@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { db } from "@/lib/datos";
+import { descargarRespaldo, diasDesdeRespaldo } from "@/lib/respaldo";
 import { Aviso, Pantalla, Tarjeta } from "@/components/ui";
 
 const ROLES: Record<string, string> = {
@@ -11,6 +12,8 @@ const ROLES: Record<string, string> = {
 
 export default function Mas() {
   const router = useRouter();
+  const [respaldo, setRespaldo] = useState<{ estado: "listo" | "bajando" | "hecho" | "error"; texto: string }>({ estado: "listo", texto: "" });
+  const [dias, setDias] = useState<number | null>(null);
   const [perfil, setPerfil] = useState<{ nombre: string; rol: string; email: string; activo: boolean } | null>(null);
 
   useEffect(() => {
@@ -21,6 +24,19 @@ export default function Mas() {
       setPerfil({ nombre: data?.nombre ?? "", rol: data?.rol ?? "", email: user.email ?? "", activo: !!data?.activo });
     })();
   }, []);
+
+  useEffect(() => setDias(diasDesdeRespaldo()), []);
+
+  async function respaldar() {
+    setRespaldo({ estado: "bajando", texto: "Preparando…" });
+    try {
+      const n = await descargarRespaldo((t) => setRespaldo({ estado: "bajando", texto: `Leyendo ${t.replace("_", " ")}…` }));
+      setRespaldo({ estado: "hecho", texto: `Listo: ${n.toLocaleString("es-MX")} registros. Guárdalo en Archivos, iCloud Drive o mándatelo por correo.` });
+      setDias(0);
+    } catch (e) {
+      setRespaldo({ estado: "error", texto: (e as Error).message });
+    }
+  }
 
   async function salir() {
     await db().auth.signOut();
@@ -41,6 +57,19 @@ export default function Mas() {
       )}
       {perfil && perfil.activo && perfil.rol === "consulta" && (
         <Aviso tono="alerta">Tu usuario es de solo consulta. El administrador puede cambiar tu rol.</Aviso>
+      )}
+      {perfil?.activo && (
+        <Tarjeta className="flex flex-col gap-2">
+          <span className="text-sm font-semibold">Respaldo de tus datos</span>
+          <span className="text-[13px] leading-relaxed text-[#5C6066]">
+            Descarga un archivo con todas tus compras, ventas, boletos, pagos y catálogos. Hazlo al menos una vez por semana y guárdalo fuera del teléfono.
+            {dias === null ? " Todavía no has descargado ninguno en este dispositivo." : dias === 0 ? " Último respaldo: hoy." : ` Último respaldo: hace ${dias} ${dias === 1 ? "día" : "días"}.`}
+          </span>
+          {respaldo.texto && <Aviso tono={respaldo.estado === "error" ? "error" : respaldo.estado === "hecho" ? "bien" : "neutro"}>{respaldo.texto}</Aviso>}
+          <button onClick={respaldar} disabled={respaldo.estado === "bajando"} className="min-h-12 rounded-xl bg-[#16181B] text-[15px] font-semibold text-white disabled:opacity-50">
+            {respaldo.estado === "bajando" ? "Descargando…" : "Descargar respaldo"}
+          </button>
+        </Tarjeta>
       )}
       <Tarjeta className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">Próximamente (Fase 2 y 3)</span>

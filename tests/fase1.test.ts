@@ -561,3 +561,54 @@ describe("Ventas por plataforma", () => {
       .toEqual({ folio_externo: "BM-998877", comprador_nombre: "Ana López", comprador_correo: null, comprador_telefono: "8112345678" });
   });
 });
+
+describe("Corregir y anular ventas", () => {
+  async function ventaDe3() {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 5, costo_total_cent: 500_000,
+    });
+    const bs = await boletosDe(db, c);
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: bs.slice(0, 3).map((b) => b.id), total_neto_cent: 600_000, pago: "abono", abono_cent: 200_000,
+    });
+    return { v, bs };
+  }
+
+  test("corregir precio y datos reparte al centavo y no permite bajar de lo cobrado", async () => {
+    const { v } = await ventaDe3();
+    await db.query(`select editar_venta($1, $2::jsonb)`, [v, JSON.stringify({ total_neto_cent: 700_000, folio_externo: "ORD-1", comprador_nombre: "Ana" })]);
+    expect(await uno(db, `select total_neto_cent::int as t, folio_externo, comprador_nombre from ventas where id = $1`, [v]))
+      .toEqual({ t: 700_000, folio_externo: "ORD-1", comprador_nombre: "Ana" });
+    expect(await valor(db, `select sum(precio_asignado_cent)::int from venta_boletos where venta_id = $1 and activo`, [v])).toBe(700_000);
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(700_000);
+    await expect(db.query(`select editar_venta($1, $2::jsonb)`, [v, JSON.stringify({ total_neto_cent: 100_000 })]))
+      .rejects.toThrow(/menor a lo ya cobrado/);
+  });
+
+  test("cambiar un asiento por otro: el quitado vuelve a disponible y el total se reparte", async () => {
+    const { v, bs } = await ventaDe3();
+    await db.query(`select cambiar_boletos_venta($1, $2::uuid[], $3::uuid[], 600000, 'Cambio de asiento')`, [v, [bs[0].id], [bs[3].id]]);
+    expect(await valor(db, `select estado from boletos where id = $1`, [bs[0].id])).toBe("disponible");
+    expect(await valor(db, `select estado from boletos where id = $1`, [bs[3].id])).toBe("vendido");
+    expect(await valor(db, `select count(*)::int from venta_boletos where venta_id = $1 and activo`, [v])).toBe(3);
+    expect(await valor(db, `select sum(precio_asignado_cent)::int from venta_boletos where venta_id = $1 and activo`, [v])).toBe(600_000);
+    expect(await valor(db, `select tipo from ajustes where registro_id = $1`, [v])).toBe("sustitucion");
+  });
+
+  test("quitar un boleto baja el total; no se puede dejar la venta sin boletos", async () => {
+    const { v, bs } = await ventaDe3();
+    await db.query(`select cambiar_boletos_venta($1, $2::uuid[], null, 400000)`, [v, [bs[2].id]]);
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(400_000);
+    await expect(db.query(`select cambiar_boletos_venta($1, $2::uuid[], null, 200000)`, [v, [bs[0].id, bs[1].id]]))
+      .rejects.toThrow(/sin boletos/);
+  });
+
+  test("anular la venta regresa sus boletos y la saca de las ventas", async () => {
+    const { v, bs } = await ventaDe3();
+    await db.query(`select anular_venta($1, 'Se cayó la venta')`, [v]);
+    expect((await resumen(db, ...ENERO)).ventas_cent).toBe(0);
+    expect(await valor(db, `select count(*)::int from boletos where id = any($1) and estado = 'disponible'`, [bs.map((b) => b.id)])).toBe(5);
+  });
+});

@@ -6,6 +6,7 @@ import { consulta, db, rpc } from "@/lib/datos";
 import { diasHasta, fechaLarga, hoyEstadistico, hoyMty, inicioDeAnio, primeroDeMes } from "@/lib/fechas";
 import { diasDelMes, estadoRecuperacion, promedioDiarioMes, proyeccionMensual } from "@/lib/finanzas";
 import { Aviso, Cargando, Monto, Tarjeta } from "@/components/ui";
+import { diasDesdeRespaldo } from "@/lib/respaldo";
 
 type Resumen = {
   inversion_cent: number; ventas_cent: number; gastos_cent: number; resultado_cent: number;
@@ -61,9 +62,11 @@ export default function Inicio() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [privado, setPrivado] = useState(false);
+  const [diasRespaldo, setDiasRespaldo] = useState<number | null>(0);
 
   useEffect(() => {
     setPrivado(localStorage.getItem("privado") === "1");
+    setDiasRespaldo(diasDesdeRespaldo());
     cargar(hoy).then(setDatos).catch((e) => setError(e.message));
   }, [hoy]);
 
@@ -199,7 +202,7 @@ export default function Inicio() {
 
               <Tarjeta className="flex flex-col py-1.5">
                 <h2 className="mt-2 mb-1 text-[15px] font-semibold">Pendientes</h2>
-                {datos.porEntregar.n === 0 && datos.apartadosRevision === 0 && datos.cobrosVencidos === 0 && datos.porCerrar.length === 0 && (
+                {datos.porEntregar.n === 0 && datos.apartadosRevision === 0 && datos.cobrosVencidos === 0 && datos.porCerrar.length === 0 && diasRespaldo !== null && diasRespaldo < 7 && (
                   <p className="py-2.5 text-sm text-[#5C6066]">Nada pendiente por ahora.</p>
                 )}
                 {datos.porEntregar.n > 0 && (
@@ -208,6 +211,10 @@ export default function Inicio() {
                 )}
                 {datos.apartadosRevision > 0 && (
                   <Pendiente href="/ventas?tab=apartados" alerta titulo={`${datos.apartadosRevision} ${datos.apartadosRevision === 1 ? "apartado vencido" : "apartados vencidos"} · en revisión`} detalle="Confírmalos, extiéndelos o libéralos" />
+                )}
+                {(diasRespaldo === null || diasRespaldo >= 7) && (
+                  <Pendiente href="/mas" titulo={diasRespaldo === null ? "Descarga tu primer respaldo" : `Último respaldo hace ${diasRespaldo} días`}
+                    detalle="Más › Descargar respaldo. Guárdalo fuera del teléfono." />
                 )}
                 {datos.porCerrar.map((f) => (
                   <Pendiente key={f.funcion_id} href="/inventario" alerta
