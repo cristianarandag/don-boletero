@@ -14,3 +14,11 @@ body {
 .num {
   font-variant-numeric: tabular-nums;
 }
+
+/* Modo privacidad: difumina los importes */
+.privado {
+  transition: filter 0.2s;
+}
+html[data-privado] .privado {
+  filter: blur(9px);
+}

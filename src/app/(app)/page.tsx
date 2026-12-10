@@ -1,0 +1,231 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { consulta, db, rpc } from "@/lib/datos";
+import { diasHasta, fechaLarga, hoyEstadistico, hoyMty, inicioDeAnio, primeroDeMes } from "@/lib/fechas";
+import { diasDelMes, estadoRecuperacion, promedioDiarioMes, proyeccionMensual } from "@/lib/finanzas";
+import { Aviso, Cargando, Monto, Tarjeta } from "@/components/ui";
+
+type Resumen = {
+  inversion_cent: number; ventas_cent: number; gastos_cent: number; resultado_cent: number;
+  recuperacion_pct: number | null; margen_pct: number | null; dias: number; promedio_diario_cent: number;
+};
+
+type Datos = {
+  anual: Resumen;
+  realizadoMes: number;
+  sinVenderCent: number;
+  sinVenderN: number;
+  porConseguirCent: number;
+  porConseguirN: number;
+  porCobrarCent: number;
+  porCobrarN: number;
+  porEntregar: { n: number; proxima?: { folio_interno: string; fecha_evento: string; boletos_por_entregar: number } };
+  apartadosRevision: number;
+  cobrosVencidos: number;
+};
+
+async function cargar(hoy: string): Promise<Datos> {
+  await rpc("revisar_apartados").catch(() => 0); // los vencidos pasan a revisión (requiere rol de ventas)
+  const [anual] = await rpc<Resumen[]>("resumen_financiero", { p_desde: inicioDeAnio(hoy), p_hasta: hoy });
+  const realizadoMes = await rpc<number>("margen_realizado", { p_desde: primeroDeMes(hoy), p_hasta: hoy });
+  const sinVenderCent = await rpc<number>("costo_inventario_sin_vender");
+  const { count: sinVenderN } = await db().from("boletos").select("id", { count: "exact", head: true })
+    .in("estado", ["disponible", "apartado", "no_vendido"]);
+  const porConseguir = await consulta(db().from("v_por_conseguir").select("faltan, monto_pendiente_cent"));
+  const porCobrar = await consulta(db().from("v_cuentas_por_cobrar").select("saldo_cent, dias_atraso"));
+  const porEntregar = await consulta(db().from("v_por_entregar")
+    .select("folio_interno, fecha_evento, boletos_por_entregar").order("fecha_evento"));
+  const { count: apartadosRevision } = await db().from("apartados").select("id", { count: "exact", head: true }).eq("estado", "en_revision");
+  return {
+    anual,
+    realizadoMes,
+    sinVenderCent,
+    sinVenderN: sinVenderN ?? 0,
+    porConseguirCent: porConseguir.reduce((s, r) => s + r.monto_pendiente_cent, 0),
+    porConseguirN: porConseguir.reduce((s, r) => s + r.faltan, 0),
+    porCobrarCent: porCobrar.reduce((s, r) => s + r.saldo_cent, 0),
+    porCobrarN: porCobrar.length,
+    porEntregar: { n: porEntregar.length, proxima: porEntregar[0] },
+    apartadosRevision: apartadosRevision ?? 0,
+    cobrosVencidos: porCobrar.filter((r) => (r.dias_atraso ?? 0) > 0).length,
+  };
+}
+
+export default function Inicio() {
+  const hoy = hoyEstadistico();
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [privado, setPrivado] = useState(false);
+
+  useEffect(() => {
+    setPrivado(localStorage.getItem("privado") === "1");
+    cargar(hoy).then(setDatos).catch((e) => setError(e.message));
+  }, [hoy]);
+
+  useEffect(() => {
+    if (privado) document.documentElement.setAttribute("data-privado", "");
+    else document.documentElement.removeAttribute("data-privado");
+  }, [privado]);
+
+  function alternarPrivado() {
+    const nuevo = !privado;
+    setPrivado(nuevo);
+    localStorage.setItem("privado", nuevo ? "1" : "0");
+  }
+
+  const anio = Number(hoy.slice(0, 4));
+  const mes = Number(hoy.slice(5, 7));
+  const antesDeArranque = hoyMty() < "2027-01-01";
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col pb-28">
+      <header className="flex items-center justify-between px-4 pt-5 pb-3">
+        <div>
+          <p className="text-[13px] text-[#5C6066] first-letter:uppercase">{fechaLarga(hoyMty())}</p>
+          <h1 className="text-[26px] font-bold tracking-tight">Inicio</h1>
+        </div>
+        <button
+          onClick={alternarPrivado}
+          aria-label="Modo privacidad"
+          aria-pressed={privado}
+          className={`flex h-11 w-11 items-center justify-center rounded-full border border-[#DAD8D1] ${privado ? "bg-[#16181B] text-white" : "bg-white text-[#16181B]"}`}
+        >
+          {privado ? (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0122 12a17 17 0 01-3 3.6M6.6 6.6A17 17 0 002 12s3.6 6 10 6a9.6 9.6 0 004.4-1" /></svg>
+          ) : (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+          )}
+        </button>
+      </header>
+
+      <div className="flex flex-col gap-3 px-4">
+        {error && <Aviso tono="error">{error}</Aviso>}
+        {!datos && !error && <Cargando />}
+        {datos && (() => {
+          const a = datos.anual;
+          const rec = estadoRecuperacion(a.ventas_cent, a.inversion_cent);
+          const pct = a.recuperacion_pct ?? 0;
+          const promMes = promedioDiarioMes(datos.realizadoMes, anio, mes, hoy);
+          return (
+            <>
+              {antesDeArranque && (
+                <Aviso tono="alerta">Arranque 2027: todo lo que registres en diciembre cuenta el 1 de enero de 2027.</Aviso>
+              )}
+
+              <section className="flex flex-col gap-3.5 rounded-[18px] bg-[#16181B] p-[18px] text-white">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[13px] text-[#B9BCC2]">Resultado global {anio} · criterio de recuperación</span>
+                  <Monto cent={a.resultado_cent} className={`text-[38px] font-bold tracking-tight ${a.resultado_cent >= 0 ? "text-[#7FE0BC]" : "text-[#FF9C8F]"}`} />
+                  <span className="text-[13px] text-[#B9BCC2]">
+                    Ventas <Monto cent={a.ventas_cent} /> − Inversión <Monto cent={a.inversion_cent} /> − Gastos <Monto cent={a.gastos_cent} />
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex justify-between text-[13px] font-semibold">
+                    <span>Recuperación de inversión</span>
+                    <span className="num privado">{a.recuperacion_pct == null ? "No aplica" : `${a.recuperacion_pct}%`}</span>
+                  </div>
+                  <div className="flex h-2.5 overflow-hidden rounded-full bg-[#33363B]" aria-hidden="true">
+                    <div className="bg-white" style={{ width: `${Math.min(100, pct > 100 ? (100 / pct) * 100 : pct)}%` }} />
+                    {pct > 100 && <div className="bg-[#7FE0BC]" style={{ width: `${100 - (100 / pct) * 100}%` }} />}
+                  </div>
+                  <span className="text-xs text-[#B9BCC2]">
+                    {rec.estado === "no_aplica" && "Sin inversión registrada todavía."}
+                    {rec.estado === "en_proceso" && <>Faltan <Monto cent={rec.faltaCent} /> para recuperar la inversión.</>}
+                    {rec.estado === "recuperada" && "Inversión recuperada."}
+                    {rec.estado === "excedente" && <>Inversión recuperada · excedente de <Monto cent={rec.excedenteCent} />.</>}
+                    {" "}No es efectivo cobrado.
+                  </span>
+                </div>
+              </section>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Tarjeta className="flex flex-col gap-1">
+                  <span className="text-xs text-[#5C6066]">Promedio diario del año</span>
+                  <Monto cent={a.promedio_diario_cent} className="text-[22px] font-bold" />
+                  <span className="text-[11px] text-[#5C6066]">Resultado ÷ {a.dias} {a.dias === 1 ? "día" : "días"}</span>
+                </Tarjeta>
+                <Tarjeta className="flex flex-col gap-1">
+                  <span className="text-xs text-[#5C6066]">Margen sobre ventas</span>
+                  <span className="num privado text-[22px] font-bold">{a.margen_pct == null ? "No aplica" : `${a.margen_pct}%`}</span>
+                  <span className="text-[11px] text-[#5C6066]">Resultado ÷ ventas</span>
+                </Tarjeta>
+              </div>
+
+              <Tarjeta className="flex flex-col gap-2.5">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-[15px] font-semibold first-letter:uppercase">
+                    {new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${hoy}T00:00:00Z`))}
+                  </h2>
+                  <span className="text-xs text-[#5C6066]">{Number(hoy.slice(8))} de {diasDelMes(anio, mes)} días</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#5C6066]">Margen realizado</span><Monto cent={datos.realizadoMes} className="text-base font-bold" /></div>
+                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#5C6066]">Promedio diario</span><Monto cent={Math.round(promMes)} className="text-base font-bold" /></div>
+                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#5C6066]">Cierre estimado</span><Monto cent={proyeccionMensual(promMes, anio, mes)} className="text-base font-bold text-[#5C6066]" /></div>
+                </div>
+                <span className="text-[11px] leading-snug text-[#5C6066]">
+                  Ventas del mes menos el costo de esos boletos y los gastos. La inversión del mes no se resta aquí; ya cuenta en el resultado global.
+                </span>
+              </Tarjeta>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link href="/inventario" className="flex flex-col gap-1 rounded-2xl bg-white p-3.5">
+                  <span className="text-xs text-[#5C6066]">Inventario sin vender</span>
+                  <Monto cent={datos.sinVenderCent} className="text-lg font-bold" />
+                  <span className="text-[11px] text-[#5C6066]">Costo · {datos.sinVenderN} boletos</span>
+                </Link>
+                <Link href="/ventas?tab=conseguir" className="flex flex-col gap-1 rounded-2xl bg-[#FFF4E8] p-3.5 text-[#8A3E06]">
+                  <span className="text-xs">Vendido por conseguir</span>
+                  <Monto cent={datos.porConseguirCent} className="text-lg font-bold" />
+                  <span className="text-[11px]">Fuera del resultado · {datos.porConseguirN} boletos</span>
+                </Link>
+                <Link href="/ventas?tab=cobrar" className="flex flex-col gap-1 rounded-2xl bg-white p-3.5">
+                  <span className="text-xs text-[#5C6066]">Por cobrar</span>
+                  <Monto cent={datos.porCobrarCent} className="text-lg font-bold" />
+                  <span className="text-[11px] text-[#5C6066]">{datos.porCobrarN} {datos.porCobrarN === 1 ? "venta" : "ventas"}</span>
+                </Link>
+                <div className="flex flex-col gap-1 rounded-2xl bg-white p-3.5">
+                  <span className="text-xs text-[#5C6066]">Gastos del año</span>
+                  <Monto cent={a.gastos_cent} className="text-lg font-bold" />
+                  <span className="text-[11px] text-[#5C6066]">Recargas y otros</span>
+                </div>
+              </div>
+
+              <Tarjeta className="flex flex-col py-1.5">
+                <h2 className="mt-2 mb-1 text-[15px] font-semibold">Pendientes</h2>
+                {datos.porEntregar.n === 0 && datos.apartadosRevision === 0 && datos.cobrosVencidos === 0 && (
+                  <p className="py-2.5 text-sm text-[#5C6066]">Nada pendiente por ahora.</p>
+                )}
+                {datos.porEntregar.n > 0 && (
+                  <Pendiente href="/ventas?tab=entregar" alerta titulo={`${datos.porEntregar.n} ${datos.porEntregar.n === 1 ? "venta" : "ventas"} por entregar`}
+                    detalle={datos.porEntregar.proxima ? `La más próxima: ${datos.porEntregar.proxima.folio_interno} · ${datos.porEntregar.proxima.boletos_por_entregar} boletos · evento ${diasHasta(datos.porEntregar.proxima.fecha_evento) <= 0 ? "hoy o pasado" : `en ${diasHasta(datos.porEntregar.proxima.fecha_evento)} días`}` : undefined} />
+                )}
+                {datos.apartadosRevision > 0 && (
+                  <Pendiente href="/ventas?tab=apartados" alerta titulo={`${datos.apartadosRevision} ${datos.apartadosRevision === 1 ? "apartado vencido" : "apartados vencidos"} · en revisión`} detalle="Confírmalos, extiéndelos o libéralos" />
+                )}
+                {datos.cobrosVencidos > 0 && (
+                  <Pendiente href="/ventas?tab=cobrar" alerta titulo={`${datos.cobrosVencidos} ${datos.cobrosVencidos === 1 ? "cobro vencido" : "cobros vencidos"}`} detalle="Revisa las cuentas por cobrar" />
+                )}
+              </Tarjeta>
+            </>
+          );
+        })()}
+      </div>
+    </main>
+  );
+}
+
+function Pendiente({ href, titulo, detalle, alerta }: { href: string; titulo: string; detalle?: string; alerta?: boolean }) {
+  return (
+    <Link href={href} className="flex items-center gap-2.5 border-b border-[#EEECE6] py-2.5 last:border-0">
+      <span className={`h-2 w-2 shrink-0 rounded-full ${alerta ? "bg-[#C2570C]" : "bg-[#5C6066]"}`} />
+      <span className="flex flex-1 flex-col gap-0.5">
+        <span className="text-sm font-semibold">{titulo}</span>
+        {detalle && <span className="text-xs text-[#5C6066]">{detalle}</span>}
+      </span>
+    </Link>
+  );
+}

@@ -1,0 +1,393 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { consulta, db, rpc, type Funcion } from "@/lib/datos";
+import { hoyMty } from "@/lib/fechas";
+import { aCentavos, esApertura, formatoMXN } from "@/lib/finanzas";
+import { SelectorEvento } from "@/components/SelectorEvento";
+import { Aviso, BotonPrincipal, Campo, Pantalla, Segmentado, Tarjeta, claseInput } from "@/components/ui";
+
+type Boleto = {
+  id: string; seccion: string | null; fila: string | null; asiento: string | null; costo_cent: number;
+  estado: "disponible" | "apartado"; compra_id: string; compras: { fecha_real: string; folio_interno: string };
+};
+type Grupo = { clave: string; seccion: string | null; fila: string | null; disponibles: Boleto[]; apartados: Boleto[] };
+type Opcion = { id: string; nombre: string };
+
+const num = (a: string | null) => (a && /^\d+$/.test(a) ? Number(a) : Number.MAX_SAFE_INTEGER);
+
+/** Propone k asientos: primero juntos y de la compra más antigua; si no hay juntos, los primeros disponibles. */
+function proponer(disponibles: Boleto[], k: number): Boleto[] {
+  if (k <= 0) return [];
+  const orden = [...disponibles].sort((a, b) =>
+    a.compras.fecha_real.localeCompare(b.compras.fecha_real) || num(a.asiento) - num(b.asiento));
+  const porAsiento = [...disponibles].sort((a, b) => num(a.asiento) - num(b.asiento));
+  for (const inicio of orden) {
+    const i = porAsiento.indexOf(inicio);
+    const tramo = porAsiento.slice(i, i + k);
+    const juntos = tramo.length === k && tramo.every((b, j) => j === 0 || num(b.asiento) === num(tramo[j - 1].asiento) + 1);
+    if (juntos) return tramo;
+  }
+  return orden.slice(0, k);
+}
+
+function etiquetaGrupo(g: { seccion: string | null; fila: string | null }) {
+  if (!g.seccion && !g.fila) return "General sin numerar";
+  return [g.seccion, g.fila ? `fila ${g.fila}` : null].filter(Boolean).join(" · ");
+}
+
+export default function NuevaVenta() {
+  const [funcion, setFuncion] = useState<Funcion | null>(null);
+  const [sinBoletos, setSinBoletos] = useState(false);
+  const [boletos, setBoletos] = useState<Boleto[]>([]);
+  const [cantidades, setCantidades] = useState<Record<string, number>>({});
+  const [manual, setManual] = useState<Set<string> | null>(null); // selección manual en el mapa
+  const [canal, setCanal] = useState<"directa" | "plataforma">("directa");
+  const [contactos, setContactos] = useState<Opcion[]>([]);
+  const [plataformas, setPlataformas] = useState<Opcion[]>([]);
+  const [contactoId, setContactoId] = useState("");
+  const [plataformaId, setPlataformaId] = useState("");
+  const [modoPrecio, setModoPrecio] = useState<"total" | "unitario">("total");
+  const [precio, setPrecio] = useState("");
+  const [pago, setPago] = useState<"completo" | "credito" | "abono">("completo");
+  const [abono, setAbono] = useState("");
+  const [vence, setVence] = useState("");
+  const [entrega, setEntrega] = useState<"pendiente" | "entregada">("pendiente");
+  const [fecha, setFecha] = useState(hoyMty());
+  const [folio, setFolio] = useState("");
+  const [apartarMin, setApartarMin] = useState<string | null>(null);
+  // Venta por conseguir
+  const [zona, setZona] = useState("");
+  const [cantidadPC, setCantidadPC] = useState("1");
+  const [fechaCompromiso, setFechaCompromiso] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [hecho, setHecho] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("por_conseguir")) setSinBoletos(true);
+    consulta(db().from("contactos").select("id, nombre").eq("es_cliente", true).order("nombre")).then(setContactos).catch(() => {});
+    consulta(db().from("plataformas").select("id, nombre").eq("activa", true).order("nombre")).then(setPlataformas).catch(() => {});
+  }, []);
+
+  function cargarBoletos(f: Funcion | null) {
+    setCantidades({}); setManual(null); setBoletos([]);
+    if (!f) return;
+    consulta(db().from("boletos").select("id, seccion, fila, asiento, costo_cent, estado, compra_id, compras(fecha_real, folio_interno)")
+      .eq("funcion_id", f.id).in("estado", ["disponible", "apartado"]))
+      .then((b) => setBoletos(b as unknown as Boleto[])).catch((e) => setError(e.message));
+  }
+  useEffect(() => cargarBoletos(funcion), [funcion]);
+
+  const grupos = useMemo<Grupo[]>(() => {
+    const m = new Map<string, Grupo>();
+    for (const b of boletos) {
+      const clave = `${b.seccion ?? ""}|${b.fila ?? ""}`;
+      if (!m.has(clave)) m.set(clave, { clave, seccion: b.seccion, fila: b.fila, disponibles: [], apartados: [] });
+      (b.estado === "disponible" ? m.get(clave)!.disponibles : m.get(clave)!.apartados).push(b);
+    }
+    return [...m.values()].sort((a, b) => etiquetaGrupo(a).localeCompare(etiquetaGrupo(b), "es", { numeric: true }));
+  }, [boletos]);
+
+  const seleccion = useMemo<Boleto[]>(() => {
+    if (manual) return boletos.filter((b) => manual.has(b.id));
+    return grupos.flatMap((g) => proponer(g.disponibles, cantidades[g.clave] ?? 0));
+  }, [manual, boletos, grupos, cantidades]);
+
+  const costoSel = seleccion.reduce((s, b) => s + b.costo_cent, 0);
+  const precioCent = useMemo(() => { try { return precio ? aCentavos(precio) : null; } catch { return null; } }, [precio]);
+  const nVenta = sinBoletos ? Math.max(0, Math.floor(Number(cantidadPC) || 0)) : seleccion.length;
+  const totalCent = precioCent == null ? null : modoPrecio === "total" ? precioCent : precioCent * nVenta;
+
+  function cambiarCantidad(g: Grupo, delta: number) {
+    setManual(null);
+    setCantidades((c) => ({ ...c, [g.clave]: Math.max(0, Math.min(g.disponibles.length, (c[g.clave] ?? 0) + delta)) }));
+  }
+
+  function alternarManual(b: Boleto) {
+    const actual = new Set(manual ?? seleccion.map((x) => x.id));
+    if (actual.has(b.id)) actual.delete(b.id); else actual.add(b.id);
+    setManual(actual);
+  }
+
+  async function nuevoContacto() {
+    const nombre = window.prompt("Nombre del cliente");
+    if (!nombre?.trim()) return;
+    const telefono = window.prompt("Teléfono (opcional)") ?? "";
+    try {
+      const c = await consulta(db().from("contactos").insert({ nombre: nombre.trim(), telefono: telefono.trim() || null }).select("id, nombre").single()) as Opcion;
+      setContactos((x) => [...x, c].sort((a, b) => a.nombre.localeCompare(b.nombre))); setContactoId(c.id);
+    } catch (e) { setError((e as Error).message); }
+  }
+
+  function validarComun(): string | null {
+    if (!funcion) return "Elige el evento.";
+    if (canal === "directa" && !contactoId) return "Elige el cliente.";
+    if (canal === "plataforma" && !plataformaId) return "Elige la plataforma.";
+    if (totalCent == null) return "Escribe el precio.";
+    return null;
+  }
+
+  async function confirmar() {
+    setError(null);
+    const e = validarComun() ?? (seleccion.length === 0 ? "Elige cuántos boletos vendiste." : null);
+    if (e) return setError(e);
+    let abonoCent: number | undefined;
+    if (pago === "abono") {
+      try { abonoCent = aCentavos(abono); } catch { return setError("Escribe el abono."); }
+    }
+    setGuardando(true);
+    try {
+      const id = await rpc<string>("registrar_venta", {
+        p: {
+          funcion_id: funcion!.id, canal,
+          contacto_id: canal === "directa" ? contactoId : undefined,
+          plataforma_id: canal === "plataforma" ? plataformaId : undefined,
+          fecha_real: fecha, folio_externo: folio.trim() || undefined,
+          boleto_ids: seleccion.map((b) => b.id),
+          total_neto_cent: totalCent,
+          pago: canal === "plataforma" ? "completo" : pago, abono_cent: abonoCent,
+          vence_cobro: pago !== "completo" && vence ? vence : undefined,
+          estado_entrega: entrega,
+        },
+      });
+      const v = await consulta(db().from("ventas").select("folio_interno").eq("id", id).single()) as { folio_interno: string };
+      setHecho(`Venta ${v.folio_interno}: ${seleccion.length} ${seleccion.length === 1 ? "boleto" : "boletos"} por ${formatoMXN(totalCent!)}.`);
+    } catch (err) {
+      setError((err as Error).message);
+      cargarBoletos(funcion); // por si otro los vendió
+    }
+    setGuardando(false);
+  }
+
+  async function apartar() {
+    setError(null);
+    if (seleccion.length === 0) return setError("Elige los boletos a apartar.");
+    setGuardando(true);
+    try {
+      await rpc("apartar", {
+        p_boleto_ids: seleccion.map((b) => b.id),
+        p_minutos: apartarMin === "indefinido" ? null : Number(apartarMin),
+        p_contacto_id: contactoId || null,
+      });
+      setHecho(`${seleccion.length} ${seleccion.length === 1 ? "boleto apartado" : "boletos apartados"}${apartarMin === "indefinido" ? " sin vencimiento" : ` por ${apartarMin} minutos`}.`);
+    } catch (err) { setError((err as Error).message); }
+    setGuardando(false);
+  }
+
+  async function venderSinBoletos() {
+    setError(null);
+    const e = validarComun() ?? (!zona.trim() ? "Indica la zona comprometida." : nVenta < 1 ? "Indica la cantidad." : null);
+    if (e) return setError(e);
+    setGuardando(true);
+    try {
+      const precioUnit = modoPrecio === "unitario" ? precioCent! : Math.round(totalCent! / nVenta);
+      if (modoPrecio === "total" && precioUnit * nVenta !== totalCent) {
+        setGuardando(false);
+        return setError(`El total no se divide exacto entre ${nVenta}. Usa precio por boleto.`);
+      }
+      await rpc("registrar_venta_por_conseguir", {
+        p: {
+          funcion_id: funcion!.id, canal,
+          contacto_id: canal === "directa" ? contactoId : undefined,
+          plataforma_id: canal === "plataforma" ? plataformaId : undefined,
+          fecha_real: fecha, folio_externo: folio.trim() || undefined,
+          compromisos: [{ zona: zona.trim(), cantidad: nVenta, precio_unitario_cent: precioUnit, fecha_compromiso: fechaCompromiso || undefined }],
+        },
+      });
+      setHecho(`Venta por conseguir registrada: ${nVenta} ${nVenta === 1 ? "boleto" : "boletos"} en ${zona.trim()}. No suma al resultado hasta que asignes los boletos.`);
+    } catch (err) { setError((err as Error).message); }
+    setGuardando(false);
+  }
+
+  if (hecho) {
+    return (
+      <Pantalla titulo="Listo" cerrarA="/">
+        <Aviso tono="bien">{hecho}</Aviso>
+        <BotonPrincipal onClick={() => { setHecho(null); setPrecio(""); setAbono(""); setFolio(""); setApartarMin(null); cargarBoletos(funcion); }}>Otra venta del mismo evento</BotonPrincipal>
+        <Link href="/ventas" className="flex min-h-12 items-center justify-center text-[15px] font-semibold text-[#0B6B50]">Ir a ventas</Link>
+      </Pantalla>
+    );
+  }
+
+  const perdida = !sinBoletos && totalCent != null && seleccion.length > 0 && totalCent < costoSel;
+
+  return (
+    <Pantalla titulo={sinBoletos ? "Vender sin boletos" : "Nueva venta"} cerrarA="/">
+      <Campo etiqueta="Evento y función"><SelectorEvento valor={funcion} onCambio={setFuncion} /></Campo>
+
+      {!sinBoletos && funcion && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between">
+            <span className="text-xs font-semibold text-[#5C6066]">Boletos disponibles</span>
+            <span className="text-xs font-semibold text-[#0B6B50]">{seleccion.length} de {boletos.filter((b) => b.estado === "disponible").length}</span>
+          </div>
+          {grupos.length === 0 && <Aviso>No hay boletos disponibles en esta función.</Aviso>}
+          {grupos.length > 0 && !manual && (
+            <Tarjeta className="flex flex-col py-1">
+              {grupos.map((g) => (
+                <div key={g.clave} className="flex items-center gap-2.5 border-b border-[#EEECE6] py-2.5 last:border-0">
+                  <span className="flex flex-1 flex-col gap-0.5">
+                    <span className="text-sm font-semibold">{etiquetaGrupo(g)}</span>
+                    <span className="num text-xs text-[#5C6066]">
+                      {g.disponibles.length} {g.disponibles.length === 1 ? "disponible" : "disponibles"}
+                      {g.apartados.length > 0 && ` · ${g.apartados.length} apartados`}
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button type="button" aria-label={`Quitar uno de ${etiquetaGrupo(g)}`} onClick={() => cambiarCantidad(g, -1)} className="h-9 w-9 rounded-full border border-[#DAD8D1] text-lg font-semibold">−</button>
+                    <span className={`num w-7 text-center text-base font-bold ${cantidades[g.clave] ? "text-[#0B6B50]" : "text-[#5C6066]"}`}>{cantidades[g.clave] ?? 0}</span>
+                    <button type="button" aria-label={`Agregar uno de ${etiquetaGrupo(g)}`} onClick={() => cambiarCantidad(g, 1)} disabled={(cantidades[g.clave] ?? 0) >= g.disponibles.length} className="h-9 w-9 rounded-full border border-[#DAD8D1] text-lg font-semibold disabled:opacity-30">+</button>
+                  </div>
+                </div>
+              ))}
+            </Tarjeta>
+          )}
+          {manual && (
+            <Tarjeta className="flex flex-col gap-2.5">
+              {grupos.map((g) => (
+                <div key={g.clave} className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold">{etiquetaGrupo(g)}</span>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {[...g.disponibles, ...g.apartados].sort((a, b) => num(a.asiento) - num(b.asiento)).map((b) => {
+                      const sel = manual.has(b.id);
+                      return (
+                        <button key={b.id} type="button" onClick={() => alternarManual(b)} aria-pressed={sel}
+                          aria-label={`Asiento ${b.asiento ?? "sin número"}${b.estado === "apartado" ? ", apartado" : ""}`}
+                          className={`min-h-11 rounded-[10px] text-[15px] font-semibold ${sel ? "bg-[#0B6B50] text-white" : b.estado === "apartado" ? "border border-dashed border-[#C2570C] bg-[#FFF4E8] text-[#8A3E06]" : "border border-[#DAD8D1] bg-white"}`}>
+                          {b.asiento ?? "·"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <span className="text-[11px] text-[#5C6066]">Naranja = apartado. Si lo eliges, la venta confirma ese apartado.</span>
+            </Tarjeta>
+          )}
+          {seleccion.length > 0 && (
+            <div className="flex flex-col gap-1.5 rounded-xl bg-[#E6F4EE] p-3 text-[#084D3A]">
+              <span className="text-xs">Se venderán estos {seleccion.length} boletos</span>
+              <span className="text-[15px] font-bold">{describirSeleccion(seleccion)}</span>
+              {!manual && <span className="text-xs">Elegimos asientos juntos de la compra más antigua.</span>}
+            </div>
+          )}
+          {grupos.length > 0 && (
+            <button type="button" onClick={() => setManual(manual ? null : new Set(seleccion.map((b) => b.id)))} className="min-h-9 self-start text-[13px] font-semibold text-[#0B6B50]">
+              {manual ? "Volver a la lista" : "Cambiar asientos en el mapa"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {sinBoletos && (
+        <>
+          <Aviso tono="alerta">Venta confirmada antes de tener los boletos. No suma al resultado hasta que los asignes, y queda la alerta de compra pendiente.</Aviso>
+          <div className="grid grid-cols-[2fr_1fr] gap-2">
+            <Campo etiqueta="Zona comprometida" id="zona"><input id="zona" placeholder="NA18" className={claseInput} value={zona} onChange={(e) => setZona(e.target.value.toUpperCase())} /></Campo>
+            <Campo etiqueta="Cantidad" id="cpc"><input id="cpc" inputMode="numeric" className={claseInput} value={cantidadPC} onChange={(e) => setCantidadPC(e.target.value)} /></Campo>
+          </div>
+          <Campo etiqueta="Fecha compromiso (opcional)" id="fcom"><input id="fcom" type="date" className={claseInput} value={fechaCompromiso} onChange={(e) => setFechaCompromiso(e.target.value)} /></Campo>
+        </>
+      )}
+
+      <Campo etiqueta="Cliente o plataforma">
+        <Segmentado etiquetaAccesible="Canal" opciones={[{ valor: "directa", texto: "Cliente" }, { valor: "plataforma", texto: "Plataforma" }]} valor={canal} onCambio={setCanal} />
+        {canal === "directa" ? (
+          <div className="flex gap-2">
+            <select aria-label="Cliente" className={claseInput} value={contactoId} onChange={(e) => setContactoId(e.target.value)}>
+              <option value="">Elige al cliente…</option>
+              {contactos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+            <button type="button" onClick={nuevoContacto} className="min-h-12 shrink-0 rounded-xl border border-[#DAD8D1] bg-white px-3 text-sm">+ Nuevo</button>
+          </div>
+        ) : (
+          <select aria-label="Plataforma" className={claseInput} value={plataformaId} onChange={(e) => setPlataformaId(e.target.value)}>
+            <option value="">Elige la plataforma…</option>
+            {plataformas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+          </select>
+        )}
+      </Campo>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between">
+          <label htmlFor="precio" className="text-xs font-semibold text-[#5C6066]">{canal === "plataforma" ? "Ingreso neto esperado" : "Precio"}</label>
+          <div className="w-44"><Segmentado etiquetaAccesible="Tipo de precio" opciones={[{ valor: "total", texto: "Total" }, { valor: "unitario", texto: "Por boleto" }]} valor={modoPrecio} onCambio={setModoPrecio} /></div>
+        </div>
+        <input id="precio" inputMode="decimal" placeholder="$0.00" className={`${claseInput} num text-xl font-bold`} value={precio} onChange={(e) => setPrecio(e.target.value)} />
+        {!sinBoletos && seleccion.length > 0 && totalCent != null && (
+          <div className={`flex justify-between rounded-xl px-3 py-2.5 text-[13px] ${perdida ? "bg-[#FDECEC] text-[#8A1C1C]" : "bg-[#E6F4EE] text-[#084D3A]"}`}>
+            <span>Costo de estos {seleccion.length}: <span className="num">{formatoMXN(costoSel)}</span></span>
+            <span className="num font-bold">{totalCent - costoSel >= 0 ? "+" : ""}{formatoMXN(totalCent - costoSel)}</span>
+          </div>
+        )}
+        {perdida && <span className="text-xs text-[#8A1C1C]">Vendes por debajo del costo. Puedes continuar.</span>}
+      </div>
+
+      {canal === "directa" && (
+        <Campo etiqueta="Pago">
+          <Segmentado etiquetaAccesible="Pago" opciones={[{ valor: "completo", texto: "Completo" }, { valor: "credito", texto: "Crédito" }, { valor: "abono", texto: "Con abono" }]} valor={pago} onCambio={setPago} />
+          {pago !== "completo" && (
+            <div className="grid grid-cols-2 gap-2">
+              {pago === "abono" && <input aria-label="Abono hoy" placeholder="Abono hoy" inputMode="decimal" className={`${claseInput} num`} value={abono} onChange={(e) => setAbono(e.target.value)} />}
+              <input aria-label="El saldo vence" type="date" className={claseInput} value={vence} onChange={(e) => setVence(e.target.value)} />
+            </div>
+          )}
+        </Campo>
+      )}
+      {canal === "plataforma" && <span className="text-xs text-[#5C6066]">Solo el ingreso neto que esperas recibir; no hace falta desglosar comisiones.</span>}
+
+      {!sinBoletos && (
+        <Campo etiqueta="Entrega" ayuda={entrega === "pendiente" ? "Aparecerá en Ventas › Por entregar hasta que la marques." : undefined}>
+          <Segmentado etiquetaAccesible="Entrega" opciones={[{ valor: "pendiente", texto: "Pendiente de entrega" }, { valor: "entregada", texto: "Ya entregados" }]} valor={entrega} onCambio={setEntrega} />
+        </Campo>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        <Campo etiqueta="Fecha real de venta" id="fventa"><input id="fventa" type="date" className={claseInput} value={fecha} max={hoyMty()} onChange={(e) => setFecha(e.target.value)} /></Campo>
+        <Campo etiqueta="Folio externo" id="folio"><input id="folio" placeholder="Opcional" className={claseInput} value={folio} onChange={(e) => setFolio(e.target.value)} /></Campo>
+      </div>
+      {esApertura(fecha) && <Aviso tono="alerta">Operación de apertura: contará el 1 de enero de 2027.</Aviso>}
+
+      {error && <Aviso tono="error">{error}</Aviso>}
+
+      {sinBoletos ? (
+        <BotonPrincipal disabled={guardando} onClick={venderSinBoletos}>{guardando ? "Guardando…" : "Registrar venta por conseguir"}</BotonPrincipal>
+      ) : (
+        <>
+          <BotonPrincipal disabled={guardando} onClick={confirmar}>
+            {guardando ? "Guardando…" : `Confirmar venta${totalCent != null ? ` · ${formatoMXN(totalCent)}` : ""}`}
+          </BotonPrincipal>
+          {apartarMin === null ? (
+            <button type="button" onClick={() => setApartarMin("30")} className="min-h-11 text-sm text-[#5C6066]">Apartar en lugar de vender</button>
+          ) : (
+            <Tarjeta className="flex flex-col gap-2">
+              <span className="text-sm font-semibold">Apartar {seleccion.length} boletos</span>
+              <Segmentado etiquetaAccesible="Duración" opciones={[{ valor: "15", texto: "15 min" }, { valor: "30", texto: "30 min" }, { valor: "60", texto: "60 min" }, { valor: "indefinido", texto: "Sin límite" }]}
+                valor={["15", "30", "60", "indefinido"].includes(apartarMin) ? apartarMin : "30"} onCambio={setApartarMin} />
+              <span className="text-[11px] text-[#5C6066]">Al vencer pasa a revisión; nunca se libera solo.</span>
+              <button type="button" onClick={apartar} disabled={guardando} className="min-h-11 rounded-xl bg-[#16181B] text-sm font-semibold text-white disabled:opacity-50">Apartar</button>
+            </Tarjeta>
+          )}
+          <button type="button" onClick={() => setSinBoletos(true)} className="rounded-xl border border-dashed border-[#DAD8D1] bg-white p-3 text-left">
+            <span className="block text-sm font-semibold">¿Aún no tienes los boletos?</span>
+            <span className="text-xs text-[#5C6066]">Vender sin boletos: queda como venta por conseguir</span>
+          </button>
+        </>
+      )}
+    </Pantalla>
+  );
+}
+
+function describirSeleccion(sel: Boleto[]) {
+  const m = new Map<string, string[]>();
+  for (const b of sel) {
+    const k = etiquetaGrupo(b);
+    m.set(k, [...(m.get(k) ?? []), b.asiento ?? ""]);
+  }
+  return [...m].map(([k, as]) => {
+    const nums = as.filter(Boolean).sort((a, b) => num(a) - num(b));
+    return nums.length ? `${k} · ${nums.length === 1 ? "asiento" : "asientos"} ${nums.join(", ")}` : `${k} · ${as.length}`;
+  }).join(" | ");
+}
