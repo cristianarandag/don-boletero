@@ -516,3 +516,31 @@ describe("Búsqueda y entregas", () => {
     expect(await valor(db, `select count(*)::int from v_por_entregar`)).toBe(0);
   });
 });
+
+describe("Corregir compras", () => {
+  test("agregar la orden después y corregir el costo vuelve a repartirlo al centavo", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 3, costo_total_cent: 300_000,
+    });
+    await db.query(`select editar_compra($1, $2::jsonb)`, [c, JSON.stringify({ folio_externo: "40-45406/MXC" })]);
+    expect(await valor(db, `select folio_externo from compras where id = $1`, [c])).toBe("40-45406/MXC");
+    expect(await valor(db, `select count(*)::int from ajustes`)).toBe(0); // sin cambio de costo, sin ajuste
+
+    await db.query(`select editar_compra($1, $2::jsonb)`, [c, JSON.stringify({ costo_total_cent: 310_000 })]);
+    const boletos = await boletosDe(db, c);
+    expect(boletos.map((b) => b.costo_cent)).toEqual([103_334, 103_333, 103_333]);
+    expect((await resumen(db, ...ENERO)).inversion_cent).toBe(310_000);
+    expect(await uno(db, `select tipo, monto_cent::int as monto from ajustes`)).toEqual({ tipo: "ajuste_costo", monto: 10_000 });
+  });
+
+  test("cambiar la fecha real mueve la fecha estadística", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "PB", fila: "1", cantidad: 1, costo_total_cent: 100_000,
+    });
+    await db.query(`select editar_compra($1, $2::jsonb)`, [c, JSON.stringify({ fecha_real: "2026-12-20" })]);
+    expect(await uno(db, `select fecha_estadistica::text as f, es_apertura from compras where id = $1`, [c]))
+      .toEqual({ f: "2027-01-01", es_apertura: true });
+  });
+});
