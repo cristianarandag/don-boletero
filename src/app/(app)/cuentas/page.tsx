@@ -128,7 +128,7 @@ function Ficha({ c, onCambio }: { c: Cuenta; onCambio: () => void }) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Campo etiqueta="Teléfono ligado" id={`cl-${c.id}`}>
-          <SelectorLinea id={`cl-${c.id}`} valor={lineaId} onCambio={setLineaId} />
+          <SelectorLinea id={`cl-${c.id}`} valor={lineaId} onCambio={setLineaId} plataformaId={c.plataforma_id} cuentaId={c.id} />
         </Campo>
         <Campo etiqueta="Estado de la cuenta" id={`ce-${c.id}`}>
           <select id={`ce-${c.id}`} className={claseInput} value={estado} onChange={(e) => setEstado(e.target.value)}>

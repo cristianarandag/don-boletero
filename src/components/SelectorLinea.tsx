@@ -6,16 +6,29 @@ import { claseInput } from "./ui";
 
 type Linea = { id: string; numero: string; compania: string | null };
 
-/** Elige el teléfono (línea) de una cuenta, o da de alta uno nuevo escribiendo el número. */
-export function SelectorLinea({ valor, onCambio, id }: { valor: string; onCambio: (lineaId: string) => void; id: string }) {
+/**
+ * Elige el teléfono (línea) de una cuenta, o da de alta uno nuevo escribiendo el número.
+ * Un teléfono solo puede estar en una cuenta por plataforma: los ya usados en esa plataforma aparecen bloqueados.
+ */
+export function SelectorLinea({ valor, onCambio, id, plataformaId, cuentaId }:
+  { valor: string; onCambio: (lineaId: string) => void; id: string; plataformaId: string; cuentaId?: string }) {
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [nueva, setNueva] = useState(false);
   const [numero, setNumero] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [ocupadas, setOcupadas] = useState<Map<string, string>>(new Map()); // línea → cuenta que ya la usa
 
   useEffect(() => {
     consulta(db().from("lineas").select("id, numero, compania").order("numero")).then((l) => setLineas(l as Linea[])).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!plataformaId) return;
+    consulta(db().from("cuentas_plataforma").select("id, linea_id, identificador, correos(email)").eq("plataforma_id", plataformaId).not("linea_id", "is", null))
+      .then((cs) => setOcupadas(new Map((cs as unknown as { id: string; linea_id: string; identificador: string | null; correos: { email: string } | null }[])
+        .filter((c) => c.id !== cuentaId).map((c) => [c.linea_id, c.correos?.email ?? c.identificador ?? "otra cuenta"]))))
+      .catch(() => {});
+  }, [plataformaId, cuentaId]);
 
   async function guardar() {
     setError(null);
@@ -25,6 +38,9 @@ export function SelectorLinea({ valor, onCambio, id }: { valor: string; onCambio
       // Una línea puede servir para varias cuentas: si ya existe, se reutiliza.
       const existente = lineas.find((l) => l.numero === limpio)
         ?? await consulta(db().from("lineas").select("id, numero, compania").eq("numero", limpio).maybeSingle()) as Linea | null;
+      if (existente && ocupadas.has(existente.id)) {
+        setError(`Ese teléfono ya está en ${ocupadas.get(existente.id)} en esta plataforma.`); return;
+      }
       const linea = existente ?? await consulta(db().from("lineas").insert({ numero: limpio }).select("id, numero, compania").single()) as Linea;
       if (!lineas.some((l) => l.id === linea.id)) setLineas((x) => [...x, linea].sort((a, b) => a.numero.localeCompare(b.numero)));
       onCambio(linea.id); setNueva(false); setNumero("");
@@ -51,7 +67,11 @@ export function SelectorLinea({ valor, onCambio, id }: { valor: string; onCambio
       onCambio(e.target.value);
     }}>
       <option value="">Elige el teléfono…</option>
-      {lineas.map((l) => <option key={l.id} value={l.id}>{l.numero}{l.compania ? ` · ${l.compania}` : ""}</option>)}
+      {lineas.map((l) => (
+        <option key={l.id} value={l.id} disabled={ocupadas.has(l.id)}>
+          {l.numero}{l.compania ? ` · ${l.compania}` : ""}{ocupadas.has(l.id) ? ` · ya en ${ocupadas.get(l.id)}` : ""}
+        </option>
+      ))}
       <option value="+">+ Nuevo número</option>
     </select>
   );

@@ -24,6 +24,7 @@ export async function consulta<T>(promesa: PromiseLike<{ data: T | null; error: 
 function traducirError(m: string): string {
   if (m.includes("boletos_asiento_unico")) return "Alguno de esos asientos ya está registrado en esta función.";
   if (m.includes("compras_folio_externo_unico")) return "Ese folio externo ya está registrado en otra compra de la misma plataforma.";
+  if (m.includes("cuentas_linea_unica_por_plataforma")) return "Ese teléfono ya está ligado a otra cuenta de esta plataforma. En otra plataforma sí se puede usar.";
   if (m.includes("row-level security")) return "Tu usuario no tiene permiso para esta operación.";
   if (m.includes("permission denied")) return "Tu usuario no tiene permiso para esta operación.";
   return m;

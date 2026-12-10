@@ -663,3 +663,15 @@ describe("Fase 2 · cuentas y tarjetas", () => {
     expect([despues.inversion_cent, despues.gastos_cent]).toEqual([antes.inversion_cent, antes.gastos_cent]);
   });
 });
+
+describe("Teléfonos de cuentas", () => {
+  test("un teléfono no se repite en la misma plataforma, pero sí en otra", async () => {
+    const linea = await valor<string>(db, `insert into lineas (numero) values ('8111111111') returning id`);
+    const sb = await plataforma(db, "Superboletos");
+    await db.query(`insert into cuentas_plataforma (plataforma_id, linea_id, identificador) values ($1, $2, 'uno')`, [tm, linea]);
+    await expect(db.query(`insert into cuentas_plataforma (plataforma_id, linea_id, identificador) values ($1, $2, 'dos')`, [tm, linea]))
+      .rejects.toThrow(/cuentas_linea_unica_por_plataforma/);
+    await db.query(`insert into cuentas_plataforma (plataforma_id, linea_id, identificador) values ($1, $2, 'tres')`, [sb, linea]);
+    expect(await valor(db, `select count(*)::int from cuentas_plataforma where linea_id = $1`, [linea])).toBe(2);
+  });
+});

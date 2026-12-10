@@ -341,7 +341,7 @@ function AltaCuenta({ plataformaId, plataforma, onListo, onCancelar }: { platafo
       <span className="text-sm font-semibold">Cuenta nueva de {plataforma}</span>
       <input aria-label="Correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="correo@ejemplo.com" className={claseInput} value={email} onChange={(e) => setEmail(e.target.value)} />
       <Campo etiqueta="Teléfono ligado a la cuenta" id="cuenta-linea">
-        <SelectorLinea id="cuenta-linea" valor={lineaId} onCambio={setLineaId} />
+        <SelectorLinea id="cuenta-linea" valor={lineaId} onCambio={setLineaId} plataformaId={plataformaId} />
       </Campo>
       <input aria-label="Identificador o nombre de la cuenta (opcional)" placeholder="Nombre o identificador (opcional)" className={claseInput} value={identificador} onChange={(e) => setIdentificador(e.target.value)} />
       <span className="text-[11px] text-[#5C6066]">Nunca se guardan contraseñas ni códigos. El número queda en Líneas para sus recargas.</span>
