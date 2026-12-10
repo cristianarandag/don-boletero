@@ -5,24 +5,57 @@ import { useCallback, useEffect, useState } from "react";
 import { consulta, db, rpc } from "@/lib/datos";
 import { diasHasta, fechaCorta, fechaHoraCorta, hoyMty } from "@/lib/fechas";
 import { aCentavos } from "@/lib/finanzas";
-import { Aviso, Cargando, Monto, Pantalla, Tarjeta } from "@/components/ui";
+import { Aviso, Cargando, Monto, Pantalla, Tarjeta, claseInput } from "@/components/ui";
 
-type Pestaña = "entregar" | "cobrar" | "apartados" | "conseguir";
+type Pestaña = "entregar" | "cobrar" | "apartados" | "conseguir" | "todas";
+
+type CompraOrigen = {
+  id: string; folio_interno: string; folio_externo: string | null;
+  plataformas: { nombre: string } | null; contactos: { nombre: string } | null;
+  cuentas_plataforma: { identificador: string | null; correos: { email: string } | null } | null;
+};
+
+type VentaBoleto = {
+  boleto_id: string; entregado: boolean; activo: boolean; precio_asignado_cent: number;
+  boletos: { seccion: string | null; fila: string | null; asiento: string | null; costo_cent: number; compras: CompraOrigen };
+};
 
 type VentaDetalle = {
   id: string; folio_interno: string; folio_externo: string | null; total_neto_cent: number; fecha_real: string;
+  canal: "directa" | "plataforma"; estado: string; estado_entrega: string;
   comprador_nombre: string | null; comprador_correo: string | null; comprador_telefono: string | null;
-  contactos: { nombre: string } | null; plataformas: { nombre: string } | null;
-  funciones: { id: string; fecha_hora: string; eventos: { nombre: string } };
-  venta_boletos: { boleto_id: string; entregado: boolean; activo: boolean; boletos: { seccion: string | null; fila: string | null; asiento: string | null } }[];
+  contactos: { nombre: string; telefono: string | null } | null; plataformas: { nombre: string } | null;
+  funciones: { id: string; fecha_hora: string; eventos: { nombre: string }; };
+  venta_boletos: VentaBoleto[];
 };
 
-const SELECT_VENTA = "id, folio_interno, folio_externo, comprador_nombre, comprador_correo, comprador_telefono, total_neto_cent, fecha_real, contactos(nombre), plataformas(nombre), funciones(id, fecha_hora, eventos(nombre)), venta_boletos(boleto_id, entregado, activo, boletos(seccion, fila, asiento))";
+const SELECT_VENTA =
+  "id, folio_interno, folio_externo, canal, estado, estado_entrega, comprador_nombre, comprador_correo, comprador_telefono, total_neto_cent, fecha_real, " +
+  "contactos(nombre, telefono), plataformas(nombre), funciones(id, fecha_hora, eventos(nombre)), " +
+  "venta_boletos(boleto_id, entregado, activo, precio_asignado_cent, boletos(seccion, fila, asiento, costo_cent, " +
+  "compras(id, folio_interno, folio_externo, plataformas(nombre), contactos(nombre), cuentas_plataforma(identificador, correos(email)))))";
+
+const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
+/** ¿Alguno de los campos contiene el texto buscado? (sin importar acentos ni mayúsculas) */
+function coincide(texto: string, ...campos: (string | null | undefined)[]) {
+  const t = normal(texto.trim());
+  if (!t) return true;
+  return normal(campos.filter(Boolean).join(" ")).includes(t);
+}
+
+function coincideVenta(texto: string, v: VentaDetalle) {
+  return coincide(texto, v.funciones.eventos.nombre, v.folio_interno, v.folio_externo, v.comprador_nombre, v.comprador_correo,
+    v.comprador_telefono, v.contactos?.nombre, v.contactos?.telefono, v.plataformas?.nombre,
+    ...v.venta_boletos.flatMap((vb) => [vb.boletos.seccion, vb.boletos.compras.folio_interno, vb.boletos.compras.folio_externo,
+      vb.boletos.compras.cuentas_plataforma?.correos?.email]));
+}
 
 export default function Ventas() {
   const [tab, setTab] = useState<Pestaña>("entregar");
-  const [conteos, setConteos] = useState<Record<Pestaña, number>>({ entregar: 0, cobrar: 0, apartados: 0, conseguir: 0 });
+  const [conteos, setConteos] = useState<Record<Pestaña, number>>({ entregar: 0, cobrar: 0, apartados: 0, conseguir: 0, todas: 0 });
   const [version, setVersion] = useState(0);
+  const [texto, setTexto] = useState("");
   const recargar = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -32,23 +65,25 @@ export default function Ventas() {
 
   useEffect(() => {
     (async () => {
-      const [e, c, a, p] = await Promise.all([
+      const [e, c, a, p, t] = await Promise.all([
         db().from("v_por_entregar").select("venta_id", { count: "exact", head: true }),
         db().from("v_cuentas_por_cobrar").select("venta_id", { count: "exact", head: true }),
         db().from("apartados").select("id", { count: "exact", head: true }).in("estado", ["activo", "en_revision"]),
         db().from("v_por_conseguir").select("compromiso_id", { count: "exact", head: true }),
+        db().from("ventas").select("id", { count: "exact", head: true }).in("estado", ["confirmada", "por_conseguir"]),
       ]);
-      setConteos({ entregar: e.count ?? 0, cobrar: c.count ?? 0, apartados: a.count ?? 0, conseguir: p.count ?? 0 });
+      setConteos({ entregar: e.count ?? 0, cobrar: c.count ?? 0, apartados: a.count ?? 0, conseguir: p.count ?? 0, todas: t.count ?? 0 });
     })();
   }, [version]);
 
   const pestañas: { id: Pestaña; texto: string }[] = [
     { id: "entregar", texto: "Por entregar" }, { id: "cobrar", texto: "Por cobrar" },
-    { id: "apartados", texto: "Apartados" }, { id: "conseguir", texto: "Por conseguir" },
+    { id: "apartados", texto: "Apartados" }, { id: "conseguir", texto: "Por conseguir" }, { id: "todas", texto: "Todas" },
   ];
 
   return (
     <Pantalla titulo="Ventas">
+      <input aria-label="Buscar ventas" placeholder="Busca evento, comprador, orden o correo" className={claseInput} value={texto} onChange={(e) => setTexto(e.target.value)} />
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist">
         {pestañas.map((p) => (
           <button key={p.id} role="tab" aria-selected={tab === p.id} onClick={() => setTab(p.id)}
@@ -57,24 +92,27 @@ export default function Ventas() {
           </button>
         ))}
       </div>
-      {tab === "entregar" && <PorEntregar version={version} recargar={recargar} />}
-      {tab === "cobrar" && <PorCobrar version={version} recargar={recargar} />}
-      {tab === "apartados" && <Apartados version={version} recargar={recargar} />}
-      {tab === "conseguir" && <PorConseguir version={version} recargar={recargar} />}
+      {tab === "entregar" && <PorEntregar version={version} recargar={recargar} texto={texto} />}
+      {tab === "cobrar" && <PorCobrar version={version} recargar={recargar} texto={texto} />}
+      {tab === "apartados" && <Apartados version={version} recargar={recargar} texto={texto} />}
+      {tab === "conseguir" && <PorConseguir version={version} recargar={recargar} texto={texto} />}
+      {tab === "todas" && <Todas version={version} recargar={recargar} texto={texto} />}
     </Pantalla>
   );
 }
 
-/** Cliente directo, o plataforma con su orden y el comprador (nombre y correo o teléfono). */
+/** Resumen corto de quién compró. */
 function quien(v: VentaDetalle) {
   if (v.contactos) return v.contactos.nombre;
-  return [v.plataformas?.nombre, v.folio_externo && `orden ${v.folio_externo}`, v.comprador_nombre,
-    v.comprador_telefono ?? v.comprador_correo].filter(Boolean).join(" · ");
+  return [v.plataformas?.nombre, v.comprador_nombre].filter(Boolean).join(" · ");
 }
 
 function lugar(b: { seccion: string | null; fila: string | null; asiento: string | null }) {
   return [b.seccion, b.fila && `fila ${b.fila}`, b.asiento && `asiento ${b.asiento}`].filter(Boolean).join(" · ") || "General";
 }
+
+const zona = (b: { seccion: string | null; fila: string | null }) =>
+  [b.seccion, b.fila && `fila ${b.fila}`].filter(Boolean).join(" · ") || "General";
 
 function useCarga<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [datos, setDatos] = useState<T | null>(null);
@@ -83,12 +121,122 @@ function useCarga<T>(fn: () => Promise<T>, deps: unknown[]) {
   return { datos, error, setError };
 }
 
-function PorEntregar({ version, recargar }: { version: number; recargar: () => void }) {
+async function cargarVentas(ids: string[]) {
+  if (ids.length === 0) return [];
+  const ventas = await consulta(db().from("ventas").select(SELECT_VENTA).in("id", ids)) as unknown as VentaDetalle[];
+  return ventas.sort((a, b) => a.funciones.fecha_hora.localeCompare(b.funciones.fecha_hora));
+}
+
+function Fila2({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3 text-[13px]">
+      <span className="shrink-0 text-[#5C6066]">{etiqueta}</span>
+      <span className="min-w-0 break-words text-right font-medium">{children}</span>
+    </div>
+  );
+}
+
+/** Tarjeta de venta: resumen siempre visible; al tocarla muestra comprador y de qué orden de compra sale cada boleto. */
+function TarjetaVenta({ v, acciones, extra }: { v: VentaDetalle; acciones?: React.ReactNode; extra?: React.ReactNode }) {
+  const [abierta, setAbierta] = useState(false);
+  const activos = v.venta_boletos.filter((b) => b.activo);
+  const faltan = activos.filter((b) => !b.entregado).length;
+  const dias = diasHasta(v.funciones.fecha_hora);
+
+  // Boletos agrupados por la orden de compra de donde salen (para saber desde qué cuenta enviarlos).
+  const porOrden = new Map<string, { compra: CompraOrigen; boletos: VentaBoleto[] }>();
+  for (const vb of activos) {
+    const c = vb.boletos.compras;
+    if (!porOrden.has(c.id)) porOrden.set(c.id, { compra: c, boletos: [] });
+    porOrden.get(c.id)!.boletos.push(vb);
+  }
+  const ganancia = activos.reduce((s, b) => s + b.precio_asignado_cent - b.boletos.costo_cent, 0);
+
+  return (
+    <Tarjeta className="flex flex-col gap-2.5">
+      <button onClick={() => setAbierta(!abierta)} aria-expanded={abierta} className="flex flex-col gap-1.5 text-left">
+        <div className="flex items-start justify-between gap-2">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[15px] font-semibold">{v.funciones.eventos.nombre}</span>
+            <span className="truncate text-xs text-[#5C6066]">{quien(v)} · {activos.length} {activos.length === 1 ? "boleto" : "boletos"}</span>
+          </span>
+          <span className="flex shrink-0 items-start gap-1.5">
+            <span className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold ${dias <= 3 && dias >= 0 ? "bg-[#FFF4E8] text-[#8A3E06]" : "bg-[#EEECE6] text-[#5C6066]"}`}>
+              {dias < 0 ? "Evento pasado" : dias === 0 ? "Evento hoy" : `Evento en ${dias} ${dias === 1 ? "día" : "días"}`}
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6066" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className={`mt-1 transition-transform ${abierta ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+          </span>
+        </div>
+        <div className="flex justify-between text-xs text-[#5C6066]">
+          <span>{v.folio_interno}{v.folio_externo ? ` · orden ${v.folio_externo}` : ""}{faltan > 0 ? ` · ${faltan} por entregar` : " · entregada"}</span>
+          <Monto cent={v.total_neto_cent} className="font-semibold text-[#16181B]" />
+        </div>
+      </button>
+
+      {abierta && (
+        <div className="flex flex-col gap-3 border-t border-[#EEECE6] pt-2.5">
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C6066]">Comprador</span>
+            {v.contactos ? (
+              <>
+                <Fila2 etiqueta="Cliente">{v.contactos.nombre}</Fila2>
+                {v.contactos.telefono && <Fila2 etiqueta="Teléfono"><a href={`tel:${v.contactos.telefono}`}>{v.contactos.telefono}</a></Fila2>}
+              </>
+            ) : (
+              <>
+                <Fila2 etiqueta="Plataforma">{v.plataformas?.nombre ?? "—"}</Fila2>
+                <Fila2 etiqueta="Orden de venta">{v.folio_externo ?? "—"}</Fila2>
+                <Fila2 etiqueta="Nombre">{v.comprador_nombre ?? "—"}</Fila2>
+                {v.comprador_telefono && <Fila2 etiqueta="Teléfono"><a href={`tel:${v.comprador_telefono}`}>{v.comprador_telefono}</a></Fila2>}
+                {v.comprador_correo && <Fila2 etiqueta="Correo"><a href={`mailto:${v.comprador_correo}`}>{v.comprador_correo}</a></Fila2>}
+                {!v.comprador_telefono && !v.comprador_correo && <Fila2 etiqueta="Contacto">—</Fila2>}
+              </>
+            )}
+            <Fila2 etiqueta="Vendida">{fechaCorta(`${v.fecha_real}T12:00:00Z`)}</Fila2>
+            <Fila2 etiqueta="Evento">{fechaHoraCorta(v.funciones.fecha_hora)}</Fila2>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C6066]">Boletos y desde dónde enviarlos</span>
+            {[...porOrden.values()].map(({ compra: c, boletos }) => (
+              <div key={c.id} className="flex flex-col gap-1 rounded-xl bg-[#F4F3EF] p-2.5">
+                <span className="text-[13px] font-semibold">{c.cuentas_plataforma?.correos?.email ?? c.contactos?.nombre ?? "Cuenta sin registrar"}</span>
+                <span className="text-[11px] text-[#5C6066]">
+                  {[c.plataformas?.nombre, c.folio_externo && `orden de compra ${c.folio_externo}`, c.folio_interno].filter(Boolean).join(" · ")}
+                </span>
+                {[...new Set(boletos.map((b) => zona(b.boletos)))].map((z) => (
+                  <div key={z} className="flex flex-wrap items-center gap-1">
+                    <span className="mr-1 text-xs text-[#5C6066]">{z}</span>
+                    {boletos.filter((b) => zona(b.boletos) === z).sort((a, b) => Number(a.boletos.asiento) - Number(b.boletos.asiento)).map((b) => (
+                      <span key={b.boleto_id} title={b.entregado ? "entregado" : "por entregar"}
+                        className={`min-w-8 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold ${b.entregado ? "bg-[#EEECE6] text-[#5C6066] line-through" : "bg-white text-[#16181B] ring-1 ring-[#DAD8D1]"}`}>
+                        {b.boletos.asiento ?? "·"}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+            <span className="text-[11px] text-[#5C6066]">Los asientos tachados ya se entregaron.</span>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C6066]">Números</span>
+            <Fila2 etiqueta="Total"><Monto cent={v.total_neto_cent} /></Fila2>
+            <Fila2 etiqueta="Ganancia de estos boletos"><Monto cent={ganancia} className={ganancia < 0 ? "text-[#8A1C1C]" : "text-[#0B6B50]"} /></Fila2>
+          </div>
+          {extra}
+        </div>
+      )}
+      {acciones}
+    </Tarjeta>
+  );
+}
+
+function PorEntregar({ version, recargar, texto }: { version: number; recargar: () => void; texto: string }) {
   const { datos, error, setError } = useCarga(async () => {
-    const ids = (await consulta(db().from("v_por_entregar").select("venta_id, fecha_evento").order("fecha_evento"))).map((r) => r.venta_id);
-    if (ids.length === 0) return [];
-    const ventas = await consulta(db().from("ventas").select(SELECT_VENTA).in("id", ids)) as unknown as VentaDetalle[];
-    return ventas.sort((a, b) => a.funciones.fecha_hora.localeCompare(b.funciones.fecha_hora));
+    const ids = (await consulta(db().from("v_por_entregar").select("venta_id"))).map((r) => r.venta_id);
+    return cargarVentas(ids);
   }, [version]);
   const [parcial, setParcial] = useState<{ venta: string; ids: Set<string> } | null>(null);
 
@@ -100,63 +248,75 @@ function PorEntregar({ version, recargar }: { version: number; recargar: () => v
   if (error) return <Aviso tono="error">{error}</Aviso>;
   if (!datos) return <Cargando />;
   if (datos.length === 0) return <Aviso>No hay ventas pendientes de entrega.</Aviso>;
+  const lista = datos.filter((v) => coincideVenta(texto, v));
   return (
     <>
-      <span className="text-xs text-[#5C6066]">Ordenadas por fecha del evento, la más próxima primero.</span>
-      {datos.map((v) => {
+      <span className="text-xs text-[#5C6066]">Ordenadas por fecha del evento, la más próxima primero. Toca una venta para ver el comprador y desde qué cuenta enviar.</span>
+      {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
+      {lista.map((v) => {
         const activos = v.venta_boletos.filter((b) => b.activo);
         const faltan = activos.filter((b) => !b.entregado);
-        const dias = diasHasta(v.funciones.fecha_hora);
         return (
-          <Tarjeta key={v.id} className="flex flex-col gap-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <span className="flex flex-col gap-0.5">
-                <span className="text-[15px] font-semibold">{v.funciones.eventos.nombre}</span>
-                <span className="text-xs text-[#5C6066]">{faltan.length} de {activos.length} por entregar · {v.folio_interno}</span>
-              </span>
-              <span className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold ${dias <= 3 ? "bg-[#FFF4E8] text-[#8A3E06]" : "bg-[#EEECE6] text-[#5C6066]"}`}>
-                {dias < 0 ? "Evento pasado" : dias === 0 ? "Evento hoy" : `Evento en ${dias} ${dias === 1 ? "día" : "días"}`}
-              </span>
-            </div>
-            <div className="flex justify-between text-xs text-[#5C6066]"><span>{quien(v)} · {fechaCorta(`${v.fecha_real}T12:00:00Z`)}</span><Monto cent={v.total_neto_cent} /></div>
-            {parcial?.venta === v.id && (
-              <div className="flex flex-col gap-1">
-                {faltan.map((b) => (
-                  <label key={b.boleto_id} className="flex min-h-10 items-center gap-2.5 text-sm">
-                    <input type="checkbox" className="h-5 w-5" checked={parcial.ids.has(b.boleto_id)} onChange={() => {
-                      const ids = new Set(parcial.ids); if (ids.has(b.boleto_id)) ids.delete(b.boleto_id); else ids.add(b.boleto_id);
-                      setParcial({ venta: v.id, ids });
-                    }} />
-                    {lugar(b.boletos)}
-                  </label>
-                ))}
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-2">
-              {parcial?.venta === v.id ? (
-                <>
-                  <button onClick={() => marcar(v.id, [...parcial.ids])} disabled={parcial.ids.size === 0} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-40">Entregar {parcial.ids.size}</button>
-                  <button onClick={() => setParcial(null)} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">Cancelar</button>
-                </>
-              ) : (
-                <>
-                  <button onClick={() => marcar(v.id)} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white">{faltan.length < activos.length ? `Entregar los ${faltan.length} restantes` : "Marcar entregados"}</button>
-                  <button onClick={() => setParcial({ venta: v.id, ids: new Set() })} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">Entrega parcial</button>
-                </>
+          <TarjetaVenta key={v.id} v={v} acciones={
+            <>
+              {parcial?.venta === v.id && (
+                <div className="flex flex-col gap-1">
+                  {faltan.map((b) => (
+                    <label key={b.boleto_id} className="flex min-h-10 items-center gap-2.5 text-sm">
+                      <input type="checkbox" className="h-5 w-5" checked={parcial.ids.has(b.boleto_id)} onChange={() => {
+                        const ids = new Set(parcial.ids); if (ids.has(b.boleto_id)) ids.delete(b.boleto_id); else ids.add(b.boleto_id);
+                        setParcial({ venta: v.id, ids });
+                      }} />
+                      {lugar(b.boletos)}
+                    </label>
+                  ))}
+                </div>
               )}
-            </div>
-          </Tarjeta>
+              <div className="grid grid-cols-2 gap-2">
+                {parcial?.venta === v.id ? (
+                  <>
+                    <button onClick={() => marcar(v.id, [...parcial.ids])} disabled={parcial.ids.size === 0} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-40">Entregar {parcial.ids.size}</button>
+                    <button onClick={() => setParcial(null)} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">Cancelar</button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => marcar(v.id)} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white">{faltan.length < activos.length ? `Entregar los ${faltan.length} restantes` : "Marcar entregados"}</button>
+                    <button onClick={() => setParcial({ venta: v.id, ids: new Set() })} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">Entrega parcial</button>
+                  </>
+                )}
+              </div>
+            </>
+          } />
         );
       })}
     </>
   );
 }
 
-function PorCobrar({ version, recargar }: { version: number; recargar: () => void }) {
+function Todas({ version, texto }: { version: number; recargar: () => void; texto: string }) {
+  const { datos, error } = useCarga(async () => {
+    const ventas = await consulta(db().from("ventas").select(SELECT_VENTA)
+      .in("estado", ["confirmada", "por_conseguir"]).order("fecha_real", { ascending: false }).order("creado_en", { ascending: false }).limit(300)) as unknown as VentaDetalle[];
+    return ventas;
+  }, [version]);
+  if (error) return <Aviso tono="error">{error}</Aviso>;
+  if (!datos) return <Cargando />;
+  if (datos.length === 0) return <Aviso>Todavía no hay ventas.</Aviso>;
+  const lista = datos.filter((v) => coincideVenta(texto, v));
+  return (
+    <>
+      <span className="text-xs text-[#5C6066]">Todas tus ventas, la más reciente primero.</span>
+      {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
+      {lista.map((v) => <TarjetaVenta key={v.id} v={v} />)}
+    </>
+  );
+}
+
+function PorCobrar({ version, recargar, texto }: { version: number; recargar: () => void; texto: string }) {
   const { datos, error, setError } = useCarga(async () => {
     const filas = await consulta(db().from("v_cuentas_por_cobrar").select("venta_id, folio_interno, total_neto_cent, cobrado_cent, saldo_cent, vence_cobro, dias_atraso"));
     if (filas.length === 0) return [];
-    const ventas = await consulta(db().from("ventas").select(SELECT_VENTA).in("id", filas.map((f) => f.venta_id))) as unknown as VentaDetalle[];
+    const ventas = await cargarVentas(filas.map((f) => f.venta_id));
     const porId = new Map(ventas.map((v) => [v.id, v]));
     return filas.map((f) => ({ ...f, venta: porId.get(f.venta_id)! })).sort((a, b) => (b.dias_atraso ?? 0) - (a.dias_atraso ?? 0));
   }, [version]);
@@ -171,26 +331,24 @@ function PorCobrar({ version, recargar }: { version: number; recargar: () => voi
   if (error) return <Aviso tono="error">{error}</Aviso>;
   if (!datos) return <Cargando />;
   if (datos.length === 0) return <Aviso>No hay saldos pendientes de cobro.</Aviso>;
+  const lista = datos.filter((d) => coincideVenta(texto, d.venta));
   return (
     <>
       <span className="text-xs text-[#5C6066]">Total por cobrar: <Monto cent={datos.reduce((s, d) => s + d.saldo_cent, 0)} className="font-semibold text-[#16181B]" /></span>
-      {datos.map((d) => (
-        <Tarjeta key={d.venta_id} className="flex flex-col gap-2">
-          <div className="flex items-start justify-between gap-2">
-            <span className="flex flex-col gap-0.5">
-              <span className="text-[15px] font-semibold">{quien(d.venta)}</span>
-              <span className="text-xs text-[#5C6066]">{d.venta.funciones.eventos.nombre} · {d.folio_interno}</span>
-            </span>
-            {(d.dias_atraso ?? 0) > 0 && <span className="rounded-md bg-[#FDECEC] px-2 py-1 text-[11px] font-semibold text-[#8A1C1C]">{d.dias_atraso} días de atraso</span>}
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-xs text-[#5C6066]">
-            <span className="flex flex-col">Total<Monto cent={d.total_neto_cent} className="text-sm font-semibold text-[#16181B]" /></span>
-            <span className="flex flex-col">Cobrado<Monto cent={d.cobrado_cent} className="text-sm font-semibold text-[#16181B]" /></span>
-            <span className="flex flex-col">Saldo<Monto cent={d.saldo_cent} className="text-sm font-bold text-[#16181B]" /></span>
-          </div>
-          {d.vence_cobro && <span className="text-xs text-[#5C6066]">Vence el {fechaCorta(`${d.vence_cobro}T12:00:00Z`)}</span>}
-          <button onClick={() => abonar(d.venta_id, d.saldo_cent)} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white">Registrar pago</button>
-        </Tarjeta>
+      {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
+      {lista.map((d) => (
+        <TarjetaVenta key={d.venta_id} v={d.venta} acciones={
+          <>
+            <div className="grid grid-cols-3 gap-2 text-xs text-[#5C6066]">
+              <span className="flex flex-col">Total<Monto cent={d.total_neto_cent} className="text-sm font-semibold text-[#16181B]" /></span>
+              <span className="flex flex-col">Cobrado<Monto cent={d.cobrado_cent} className="text-sm font-semibold text-[#16181B]" /></span>
+              <span className="flex flex-col">Saldo<Monto cent={d.saldo_cent} className="text-sm font-bold text-[#16181B]" /></span>
+            </div>
+            {(d.dias_atraso ?? 0) > 0 && <span className="text-xs font-semibold text-[#8A1C1C]">{d.dias_atraso} días de atraso</span>}
+            {d.vence_cobro && <span className="text-xs text-[#5C6066]">Vence el {fechaCorta(`${d.vence_cobro}T12:00:00Z`)}</span>}
+            <button onClick={() => abonar(d.venta_id, d.saldo_cent)} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white">Registrar pago</button>
+          </>
+        } />
       ))}
     </>
   );
@@ -201,7 +359,7 @@ type Apartado = {
   boletos: { seccion: string | null; fila: string | null; asiento: string | null; funciones: { fecha_hora: string; eventos: { nombre: string } } };
 };
 
-function Apartados({ version, recargar }: { version: number; recargar: () => void }) {
+function Apartados({ version, recargar, texto }: { version: number; recargar: () => void; texto: string }) {
   const { datos, error, setError } = useCarga(async () => {
     await rpc("revisar_apartados").catch(() => 0);
     return await consulta(db().from("apartados")
@@ -216,10 +374,12 @@ function Apartados({ version, recargar }: { version: number; recargar: () => voi
   if (error) return <Aviso tono="error">{error}</Aviso>;
   if (!datos) return <Cargando />;
   if (datos.length === 0) return <Aviso>No hay apartados vigentes.</Aviso>;
+  const lista = datos.filter((a) => coincide(texto, a.boletos.funciones.eventos.nombre, a.contactos?.nombre, a.boletos.seccion, a.boletos.fila, a.boletos.asiento));
   return (
     <>
       <span className="text-xs text-[#5C6066]">Al vencer pasan a revisión; ninguno se libera solo.</span>
-      {datos.map((a) => (
+      {lista.length === 0 && <Aviso>Ningún apartado coincide con la búsqueda.</Aviso>}
+      {lista.map((a) => (
         <Tarjeta key={a.id} className={`flex flex-col gap-2 ${a.estado === "en_revision" ? "ring-2 ring-[#C2570C]" : ""}`}>
           <div className="flex items-start justify-between gap-2">
             <span className="flex flex-col gap-0.5">
@@ -245,7 +405,7 @@ function Apartados({ version, recargar }: { version: number; recargar: () => voi
 type Compromiso = { venta_id: string; folio_interno: string; funcion_id: string; compromiso_id: string; zona: string; cantidad: number; asignados: number; faltan: number; precio_unitario_cent: number; monto_pendiente_cent: number; fecha_compromiso: string | null };
 type Disponible = { id: string; seccion: string | null; fila: string | null; asiento: string | null; costo_cent: number };
 
-function PorConseguir({ version, recargar }: { version: number; recargar: () => void }) {
+function PorConseguir({ version, recargar, texto }: { version: number; recargar: () => void; texto: string }) {
   const { datos, error, setError } = useCarga(async () => {
     const filas = await consulta(db().from("v_por_conseguir").select("*")) as Compromiso[];
     if (filas.length === 0) return [];
@@ -275,7 +435,7 @@ function PorConseguir({ version, recargar }: { version: number; recargar: () => 
   return (
     <>
       <Aviso tono="alerta">Estas ventas todavía no suman al resultado: falta comprar y asignar los boletos.</Aviso>
-      {datos.map((d) => (
+      {datos.filter((d) => coincideVenta(texto, d.venta) || coincide(texto, d.zona)).map((d) => (
         <Tarjeta key={d.compromiso_id} className="flex flex-col gap-2">
           <div className="flex items-start justify-between gap-2">
             <span className="flex flex-col gap-0.5">
