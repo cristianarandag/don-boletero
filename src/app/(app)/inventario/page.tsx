@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { consulta, db, rpc } from "@/lib/datos";
 import { fechaCorta, fechaHoraCorta } from "@/lib/fechas";
-import { Aviso, Cargando, Chip, Monto, Pantalla, Segmentado, Tarjeta, claseInput } from "@/components/ui";
+import { Aviso, Campo, Cargando, Chip, Monto, Pantalla, Segmentado, Tarjeta, claseInput } from "@/components/ui";
+import { esApertura } from "@/lib/finanzas";
+import { hoyMty } from "@/lib/fechas";
 
 type Fila = {
   id: string; estado: string; seccion: string | null; fila: string | null; asiento: string | null; costo_cent: number;
@@ -42,6 +44,7 @@ export default function Inventario() {
   const [cerrados, setCerrados] = useState<Set<string>>(new Set());
   const [version, setVersion] = useState(0);
   const [ahora] = useState(() => Date.now());
+  const [editando, setEditando] = useState<string | null>(null);
 
   useEffect(() => {
     setFilas(null);
@@ -140,8 +143,16 @@ export default function Inventario() {
                       <span className="truncate text-[13px] font-semibold">{g.titulo}</span>
                       {g.detalle && <span className="text-[11px] text-[#5C6066]">{g.detalle}</span>}
                     </span>
-                    <span className="shrink-0 rounded-md bg-[#E6F4EE] px-1.5 py-0.5 text-xs font-semibold text-[#084D3A]">{disp} de {g.boletos.length}</span>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="rounded-md bg-[#E6F4EE] px-1.5 py-0.5 text-xs font-semibold text-[#084D3A]">{disp} de {g.boletos.length}</span>
+                      {vista === "orden" && editando !== clave && (
+                        <button onClick={() => setEditando(clave)} className="min-h-8 px-1 text-xs font-semibold text-[#0B6B50]">Editar</button>
+                      )}
+                    </span>
                   </div>
+                  {vista === "orden" && editando === clave && (
+                    <EditarCompra compraId={clave} onCerrar={(cambio) => { setEditando(null); if (cambio) setVersion((v) => v + 1); }} />
+                  )}
                   {zonasDelGrupo.map((z) => (
                     <div key={z} className="flex flex-wrap items-center gap-1">
                       {vista === "orden" && <span className="mr-1 text-xs text-[#5C6066]">{z}</span>}
@@ -172,5 +183,84 @@ export default function Inventario() {
       })}
       <span className="text-[11px] text-[#5C6066]">Verde = disponible · naranja = apartado · gris = vendido · rojo = no vendido.</span>
     </Pantalla>
+  );
+}
+
+type Compra = { folio_externo: string | null; cuenta_id: string | null; tarjeta_id: string | null; fecha_real: string; notas: string | null; plataforma_id: string | null; folio_interno: string };
+
+/** Edita los datos de una compra que no cambian su costo ni sus boletos: orden, cuenta, tarjeta, fecha y notas. */
+function EditarCompra({ compraId, onCerrar }: { compraId: string; onCerrar: (cambio: boolean) => void }) {
+  const [compra, setCompra] = useState<Compra | null>(null);
+  const [cuentas, setCuentas] = useState<{ id: string; identificador: string | null; correos: { email: string } | null }[]>([]);
+  const [tarjetas, setTarjetas] = useState<{ id: string; alias: string; ultimos_4: string }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const c = await consulta(db().from("compras").select("folio_interno, folio_externo, cuenta_id, tarjeta_id, fecha_real, notas, plataforma_id").eq("id", compraId).single()) as Compra;
+        setCompra(c);
+        if (c.plataforma_id) {
+          setCuentas(await consulta(db().from("cuentas_plataforma").select("id, identificador, correos(email)").eq("plataforma_id", c.plataforma_id).order("creado_en")) as unknown as typeof cuentas);
+        }
+        setTarjetas(await consulta(db().from("tarjetas").select("id, alias, ultimos_4").order("alias")));
+      } catch (e) { setError((e as Error).message); }
+    })();
+  }, [compraId]);
+
+  async function guardar() {
+    if (!compra) return;
+    setGuardando(true);
+    try {
+      await consulta(db().from("compras").update({
+        folio_externo: compra.folio_externo?.trim() || null,
+        cuenta_id: compra.cuenta_id || null,
+        tarjeta_id: compra.tarjeta_id || null,
+        fecha_real: compra.fecha_real,
+        notas: compra.notas?.trim() || null,
+      }).eq("id", compraId).select("id"));
+      onCerrar(true);
+    } catch (e) { setError((e as Error).message); setGuardando(false); }
+  }
+
+  if (!compra) return error ? <Aviso tono="error">{error}</Aviso> : <Cargando />;
+  const cambiar = (k: keyof Compra, v: string) => setCompra({ ...compra, [k]: v });
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl bg-[#F4F3EF] p-2.5">
+      <span className="text-xs font-semibold">Editar compra {compra.folio_interno}</span>
+      <Campo etiqueta="Orden de compra (folio externo)" id={`fo-${compraId}`}>
+        <input id={`fo-${compraId}`} className={claseInput} value={compra.folio_externo ?? ""} onChange={(e) => cambiar("folio_externo", e.target.value)} autoCapitalize="characters" />
+      </Campo>
+      {compra.plataforma_id && (
+        <Campo etiqueta="Cuenta (correo)" id={`cu-${compraId}`}>
+          <select id={`cu-${compraId}`} className={claseInput} value={compra.cuenta_id ?? ""} onChange={(e) => cambiar("cuenta_id", e.target.value)}>
+            <option value="">Sin cuenta</option>
+            {cuentas.map((c) => <option key={c.id} value={c.id}>{c.correos?.email ?? c.identificador ?? "Cuenta"}</option>)}
+          </select>
+        </Campo>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Campo etiqueta="Tarjeta" id={`ta-${compraId}`}>
+          <select id={`ta-${compraId}`} className={claseInput} value={compra.tarjeta_id ?? ""} onChange={(e) => cambiar("tarjeta_id", e.target.value)}>
+            <option value="">Sin tarjeta</option>
+            {tarjetas.map((t) => <option key={t.id} value={t.id}>{t.alias} ·· {t.ultimos_4}</option>)}
+          </select>
+        </Campo>
+        <Campo etiqueta="Fecha real" id={`fe-${compraId}`}>
+          <input id={`fe-${compraId}`} type="date" max={hoyMty()} className={`${claseInput} campo-fecha`} value={compra.fecha_real} onChange={(e) => cambiar("fecha_real", e.target.value)} />
+        </Campo>
+      </div>
+      {esApertura(compra.fecha_real) && <span className="text-[11px] text-[#8A3E06]">Cuenta el 1 de enero de 2027 (apertura).</span>}
+      <Campo etiqueta="Notas" id={`no-${compraId}`}>
+        <input id={`no-${compraId}`} className={claseInput} value={compra.notas ?? ""} onChange={(e) => cambiar("notas", e.target.value)} />
+      </Campo>
+      <span className="text-[11px] text-[#5C6066]">El costo y los asientos se corrigen con la opción Corregir (próximamente). Cada cambio queda registrado.</span>
+      {error && <Aviso tono="error">{error}</Aviso>}
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={() => onCerrar(false)} className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white text-sm">Cancelar</button>
+        <button onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-50">Guardar</button>
+      </div>
+    </div>
   );
 }
