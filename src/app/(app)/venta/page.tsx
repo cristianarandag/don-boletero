@@ -11,27 +11,12 @@ import { Aviso, BotonPrincipal, Campo, Pantalla, Segmentado, Tarjeta, claseInput
 
 type Boleto = {
   id: string; seccion: string | null; fila: string | null; asiento: string | null; costo_cent: number;
-  estado: "disponible" | "apartado"; compra_id: string; compras: { fecha_real: string; folio_interno: string };
+  estado: "disponible" | "apartado"; compra_id: string; compra_folio: string; correo: string | null; proveedor: string | null;
 };
 type Grupo = { clave: string; seccion: string | null; fila: string | null; disponibles: Boleto[]; apartados: Boleto[] };
 type Opcion = { id: string; nombre: string };
 
 const num = (a: string | null) => (a && /^\d+$/.test(a) ? Number(a) : Number.MAX_SAFE_INTEGER);
-
-/** Propone k asientos: primero juntos y de la compra más antigua; si no hay juntos, los primeros disponibles. */
-function proponer(disponibles: Boleto[], k: number): Boleto[] {
-  if (k <= 0) return [];
-  const orden = [...disponibles].sort((a, b) =>
-    a.compras.fecha_real.localeCompare(b.compras.fecha_real) || num(a.asiento) - num(b.asiento));
-  const porAsiento = [...disponibles].sort((a, b) => num(a.asiento) - num(b.asiento));
-  for (const inicio of orden) {
-    const i = porAsiento.indexOf(inicio);
-    const tramo = porAsiento.slice(i, i + k);
-    const juntos = tramo.length === k && tramo.every((b, j) => j === 0 || num(b.asiento) === num(tramo[j - 1].asiento) + 1);
-    if (juntos) return tramo;
-  }
-  return orden.slice(0, k);
-}
 
 function etiquetaGrupo(g: { seccion: string | null; fila: string | null }) {
   if (!g.seccion && !g.fila) return "General sin numerar";
@@ -47,8 +32,7 @@ function VentaContenido() {
   const [funcion, setFuncion] = useState<Funcion | null>(null);
   const [sinBoletos, setSinBoletos] = useState(false);
   const [boletos, setBoletos] = useState<Boleto[]>([]);
-  const [cantidades, setCantidades] = useState<Record<string, number>>({});
-  const [manual, setManual] = useState<Set<string> | null>(null); // selección manual en el mapa
+  const [elegidos, setElegidos] = useState<Set<string>>(new Set());
   const [canal, setCanal] = useState<"directa" | "plataforma">("directa");
   const [contactos, setContactos] = useState<Opcion[]>([]);
   const [plataformas, setPlataformas] = useState<Opcion[]>([]);
@@ -79,9 +63,9 @@ function VentaContenido() {
   useEffect(() => { if (porConseguirParam) setSinBoletos(true); }, [porConseguirParam]);
 
   function cargarBoletos(f: Funcion | null) {
-    setCantidades({}); setManual(null); setBoletos([]);
+    setElegidos(new Set()); setBoletos([]);
     if (!f) return;
-    consulta(db().from("boletos").select("id, seccion, fila, asiento, costo_cent, estado, compra_id, compras(fecha_real, folio_interno)")
+    consulta(db().from("v_inventario").select("id, seccion, fila, asiento, costo_cent, estado, compra_id, compra_folio, correo, proveedor")
       .eq("funcion_id", f.id).in("estado", ["disponible", "apartado"]))
       .then((b) => setBoletos(b as unknown as Boleto[])).catch((e) => setError(e.message));
   }
@@ -97,25 +81,22 @@ function VentaContenido() {
     return [...m.values()].sort((a, b) => etiquetaGrupo(a).localeCompare(etiquetaGrupo(b), "es", { numeric: true }));
   }, [boletos]);
 
-  const seleccion = useMemo<Boleto[]>(() => {
-    if (manual) return boletos.filter((b) => manual.has(b.id));
-    return grupos.flatMap((g) => proponer(g.disponibles, cantidades[g.clave] ?? 0));
-  }, [manual, boletos, grupos, cantidades]);
+  const seleccion = useMemo<Boleto[]>(() => boletos.filter((b) => elegidos.has(b.id)), [boletos, elegidos]);
 
   const costoSel = seleccion.reduce((s, b) => s + b.costo_cent, 0);
   const precioCent = useMemo(() => { try { return precio ? aCentavos(precio) : null; } catch { return null; } }, [precio]);
   const nVenta = sinBoletos ? Math.max(0, Math.floor(Number(cantidadPC) || 0)) : seleccion.length;
   const totalCent = precioCent == null ? null : modoPrecio === "total" ? precioCent : precioCent * nVenta;
 
-  function cambiarCantidad(g: Grupo, delta: number) {
-    setManual(null);
-    setCantidades((c) => ({ ...c, [g.clave]: Math.max(0, Math.min(g.disponibles.length, (c[g.clave] ?? 0) + delta)) }));
+  function alternar(b: Boleto) {
+    const e = new Set(elegidos);
+    if (e.has(b.id)) e.delete(b.id); else e.add(b.id);
+    setElegidos(e);
   }
-
-  function alternarManual(b: Boleto) {
-    const actual = new Set(manual ?? seleccion.map((x) => x.id));
-    if (actual.has(b.id)) actual.delete(b.id); else actual.add(b.id);
-    setManual(actual);
+  function todosDeZona(g: Grupo, marcar: boolean) {
+    const e = new Set(elegidos);
+    for (const b of g.disponibles) { if (marcar) e.add(b.id); else e.delete(b.id); }
+    setElegidos(e);
   }
 
   async function nuevoContacto() {
@@ -231,59 +212,48 @@ function VentaContenido() {
             <span className="text-xs font-semibold text-[#0B6B50]">{seleccion.length} de {boletos.filter((b) => b.estado === "disponible").length}</span>
           </div>
           {grupos.length === 0 && <Aviso>No hay boletos disponibles en esta función.</Aviso>}
-          {grupos.length > 0 && !manual && (
-            <Tarjeta className="flex flex-col py-1">
-              {grupos.map((g) => (
-                <div key={g.clave} className="flex items-center gap-2.5 border-b border-[#EEECE6] py-2.5 last:border-0">
-                  <span className="flex flex-1 flex-col gap-0.5">
-                    <span className="text-sm font-semibold">{etiquetaGrupo(g)}</span>
-                    <span className="num text-xs text-[#5C6066]">
-                      {g.disponibles.length} {g.disponibles.length === 1 ? "disponible" : "disponibles"}
-                      {g.apartados.length > 0 && ` · ${g.apartados.length} apartados`}
-                    </span>
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button type="button" aria-label={`Quitar uno de ${etiquetaGrupo(g)}`} onClick={() => cambiarCantidad(g, -1)} className="h-9 w-9 rounded-full border border-[#DAD8D1] text-lg font-semibold">−</button>
-                    <span className={`num w-7 text-center text-base font-bold ${cantidades[g.clave] ? "text-[#0B6B50]" : "text-[#5C6066]"}`}>{cantidades[g.clave] ?? 0}</span>
-                    <button type="button" aria-label={`Agregar uno de ${etiquetaGrupo(g)}`} onClick={() => cambiarCantidad(g, 1)} disabled={(cantidades[g.clave] ?? 0) >= g.disponibles.length} className="h-9 w-9 rounded-full border border-[#DAD8D1] text-lg font-semibold disabled:opacity-30">+</button>
-                  </div>
-                </div>
-              ))}
-            </Tarjeta>
-          )}
-          {manual && (
-            <Tarjeta className="flex flex-col gap-2.5">
-              {grupos.map((g) => (
-                <div key={g.clave} className="flex flex-col gap-1.5">
-                  <span className="text-[13px] font-semibold">{etiquetaGrupo(g)}</span>
-                  <div className="grid grid-cols-6 gap-1.5">
-                    {[...g.disponibles, ...g.apartados].sort((a, b) => num(a.asiento) - num(b.asiento)).map((b) => {
-                      const sel = manual.has(b.id);
-                      return (
-                        <button key={b.id} type="button" onClick={() => alternarManual(b)} aria-pressed={sel}
-                          aria-label={`Asiento ${b.asiento ?? "sin número"}${b.estado === "apartado" ? ", apartado" : ""}`}
-                          className={`min-h-11 rounded-[10px] text-[15px] font-semibold ${sel ? "bg-[#0B6B50] text-white" : b.estado === "apartado" ? "border border-dashed border-[#C2570C] bg-[#FFF4E8] text-[#8A3E06]" : "border border-[#DAD8D1] bg-white"}`}>
-                          {b.asiento ?? "·"}
+          {grupos.length > 0 && (
+            <Tarjeta className="flex flex-col gap-3">
+              {grupos.map((g) => {
+                const todos = [...g.disponibles, ...g.apartados].sort((a, b) => num(a.asiento) - num(b.asiento));
+                const marcados = g.disponibles.filter((b) => elegidos.has(b.id)).length;
+                const costos = g.disponibles.map((b) => b.costo_cent);
+                return (
+                  <div key={g.clave} className="flex flex-col gap-1.5 border-b border-[#EEECE6] pb-3 last:border-0 last:pb-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[13px] font-semibold">{etiquetaGrupo(g)}
+                        <span className="font-normal text-[#5C6066]"> · {g.disponibles.length} disp.{costos.length ? ` · ${formatoMXN(Math.min(...costos))} c/u` : ""}</span>
+                      </span>
+                      {g.disponibles.length > 1 && (
+                        <button type="button" onClick={() => todosDeZona(g, marcados < g.disponibles.length)} className="min-h-8 shrink-0 text-xs font-semibold text-[#0B6B50]">
+                          {marcados < g.disponibles.length ? "Todos" : "Ninguno"}
                         </button>
-                      );
-                    })}
+                      )}
+                    </div>
+                    <div className="grid grid-cols-6 gap-1.5">
+                      {todos.map((b) => {
+                        const sel = elegidos.has(b.id);
+                        return (
+                          <button key={b.id} type="button" onClick={() => alternar(b)} aria-pressed={sel}
+                            aria-label={`Asiento ${b.asiento ?? "sin número"}${b.estado === "apartado" ? ", apartado" : ""}`}
+                            className={`min-h-11 rounded-[10px] text-[15px] font-semibold ${sel ? "bg-[#0B6B50] text-white" : b.estado === "apartado" ? "border border-dashed border-[#C2570C] bg-[#FFF4E8] text-[#8A3E06]" : "border border-[#DAD8D1] bg-white"}`}>
+                            {b.asiento ?? "·"}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-              <span className="text-[11px] text-[#5C6066]">Naranja = apartado. Si lo eliges, la venta confirma ese apartado.</span>
+                );
+              })}
+              <span className="text-[11px] text-[#5C6066]">Toca los asientos que vendiste. Naranja = apartado: si lo eliges, la venta confirma ese apartado.</span>
             </Tarjeta>
           )}
           {seleccion.length > 0 && (
             <div className="flex flex-col gap-1.5 rounded-xl bg-[#E6F4EE] p-3 text-[#084D3A]">
               <span className="text-xs">Se venderán estos {seleccion.length} boletos</span>
               <span className="text-[15px] font-bold">{describirSeleccion(seleccion)}</span>
-              {!manual && <span className="text-xs">Elegimos asientos juntos de la compra más antigua.</span>}
+              <span className="text-xs">Transferir desde: {[...new Set(seleccion.map((b) => b.correo ?? b.proveedor ?? "cuenta sin registrar"))].join(", ")}</span>
             </div>
-          )}
-          {grupos.length > 0 && (
-            <button type="button" onClick={() => setManual(manual ? null : new Set(seleccion.map((b) => b.id)))} className="min-h-9 self-start text-[13px] font-semibold text-[#0B6B50]">
-              {manual ? "Volver a la lista" : "Cambiar asientos en el mapa"}
-            </button>
           )}
         </div>
       )}
