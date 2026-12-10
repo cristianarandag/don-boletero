@@ -339,7 +339,15 @@ function AltaCuenta({ plataformaId, plataforma, onListo, onCancelar }: { platafo
   return (
     <Tarjeta className="flex flex-col gap-2.5">
       <span className="text-sm font-semibold">Cuenta nueva de {plataforma}</span>
-      <input aria-label="Correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="correo@ejemplo.com" className={claseInput} value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input aria-label="Correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="correo@ejemplo.com" className={claseInput} value={email} onChange={(e) => setEmail(e.target.value)}
+        onBlur={async () => {
+          // Si el correo ya existe en otra plataforma, sugiere el mismo teléfono.
+          if (lineaId || !email.includes("@")) return;
+          const c = await consulta(db().from("correos").select("cuentas_plataforma(linea_id)").eq("email", email.trim().toLowerCase()).maybeSingle()).catch(() => null) as
+            { cuentas_plataforma: { linea_id: string | null }[] } | null;
+          const tel = c?.cuentas_plataforma.find((x) => x.linea_id)?.linea_id;
+          if (tel) setLineaId(tel);
+        }} />
       <Campo etiqueta="Teléfono ligado a la cuenta" id="cuenta-linea">
         <SelectorLinea id="cuenta-linea" valor={lineaId} onCambio={setLineaId} plataformaId={plataformaId} />
       </Campo>
