@@ -53,6 +53,11 @@ export default function Inventario() {
   const [editando, setEditando] = useState<string | null>(null);
 
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) { setTexto(q); setEstados(new Set(["disponible", "apartado", "vendido", "no_vendido"])); }
+  }, []);
+
+  useEffect(() => {
     setFilas(null);
     consulta(db().from("v_inventario")
       .select("id, estado, seccion, fila, asiento, costo_cent, funcion_id, fecha_hora, evento, recinto, compra_id, compra_folio, folio_externo, fecha_compra, plataforma, correo, proveedor")

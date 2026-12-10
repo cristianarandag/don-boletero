@@ -62,6 +62,8 @@ export default function Mas() {
       {perfil?.activo && (
         <Tarjeta className="flex flex-col py-1">
           {[
+            { href: "/calendario", titulo: "Calendario", detalle: "Eventos, compras, ventas, cobros y vencimientos por día" },
+            { href: "/reportes", titulo: "Reportes", detalle: "Gráficas de inversión, ventas, resultado y rentabilidad por evento" },
             { href: "/contactos", titulo: "Contactos", detalle: "Clientes y proveedores, historial y saldos" },
             { href: "/gastos", titulo: "Gastos", detalle: "Administrativos y otros gastos del negocio" },
             { href: "/tarjetas", titulo: "Tarjetas", detalle: "Cortes, pagos próximos y cuánto debes" },
@@ -89,9 +91,9 @@ export default function Mas() {
         </Tarjeta>
       )}
       <Tarjeta className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">Próximamente (Fase 2 y 3)</span>
+        <span className="text-sm font-semibold">Próximamente</span>
         <span className="text-[13px] leading-relaxed text-[#5C6066]">
-          Calendario, reportes, Excel y administración de usuarios.
+          Exportar e importar Excel, notificaciones y administración de usuarios.
         </span>
       </Tarjeta>
       <Tarjeta className="flex flex-col gap-1.5">

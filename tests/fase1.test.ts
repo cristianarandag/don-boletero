@@ -675,3 +675,12 @@ describe("Teléfonos de cuentas", () => {
     expect(await valor(db, `select count(*)::int from cuentas_plataforma where linea_id = $1`, [linea])).toBe(2);
   });
 });
+
+describe("Fase 3 · reportes", () => {
+  test("rentabilidad por evento cuadra con el resultado global", async () => {
+    await casoBase();
+    expect(await uno(db, `select inversion_cent::int as i, ventas_cent::int as v, costo_sin_vender_cent::int as s, resultado_cent::int as r from v_rentabilidad_evento`))
+      .toEqual({ i: 10_000_000, v: 12_000_000, s: 2_500_000, r: 2_000_000 });
+    expect((await resumen(db, ...ENERO)).resultado_cent).toBe(2_000_000);
+  });
+});
