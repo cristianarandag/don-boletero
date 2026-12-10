@@ -11,6 +11,7 @@ import { Aviso, BotonPrincipal, Campo, Chip, Pantalla, Segmentado, Tarjeta, clas
 
 type Opcion = { id: string; nombre: string };
 type Tarjeta = { id: string; banco: string; alias: string; ultimos_4: string };
+type Cuenta = { id: string; identificador: string | null; correos: { email: string } | null };
 
 export default function NuevaCompra() {
   const [funcion, setFuncion] = useState<Funcion | null>(null);
@@ -36,6 +37,9 @@ export default function NuevaCompra() {
   const [guardando, setGuardando] = useState(false);
   const [guardada, setGuardada] = useState<string | null>(null);
   const [nuevaTarjeta, setNuevaTarjeta] = useState(false);
+  const [cuentas, setCuentas] = useState<Cuenta[]>([]);
+  const [cuentaId, setCuentaId] = useState("");
+  const [nuevaCuenta, setNuevaCuenta] = useState(false);
 
   useEffect(() => {
     consulta(db().from("plataformas").select("id, nombre").eq("activa", true).order("nombre")).then((p) => {
@@ -52,6 +56,19 @@ export default function NuevaCompra() {
       if (elegir) setTarjetaId(elegir);
     }).catch(() => {});
   }
+
+  function cargarCuentas(plataformaId: string, elegir?: string) {
+    if (!plataformaId || plataformaId === "contacto") { setCuentas([]); setCuentaId(""); return; }
+    consulta(db().from("cuentas_plataforma").select("id, identificador, correos(email)")
+      .eq("plataforma_id", plataformaId).eq("estado", "activa").order("creado_en"))
+      .then((c) => {
+        const lista = c as unknown as Cuenta[];
+        setCuentas(lista);
+        const ultima = localStorage.getItem(`cuenta:${plataformaId}`);
+        setCuentaId(elegir ?? (lista.some((x) => x.id === ultima) ? ultima! : ""));
+      }).catch(() => {});
+  }
+  useEffect(() => { cargarCuentas(origen); setNuevaCuenta(false); }, [origen]);
 
   useEffect(() => {
     if (!funcion) return;
@@ -88,6 +105,7 @@ export default function NuevaCompra() {
           plataforma_id: origen !== "contacto" ? origen : undefined,
           contacto_id: origen === "contacto" ? contactoId : undefined,
           tarjeta_id: tarjetaId || undefined,
+          cuenta_id: origen !== "contacto" && cuentaId ? cuentaId : undefined,
           fecha_real: fecha,
           folio_externo: folio.trim() || undefined,
           seccion: seccion.trim() || undefined,
@@ -98,6 +116,7 @@ export default function NuevaCompra() {
           estado,
         },
       });
+      if (cuentaId && origen !== "contacto") localStorage.setItem(`cuenta:${origen}`, cuentaId);
       const c = await consulta(db().from("compras").select("folio_interno").eq("id", id).single()) as { folio_interno: string };
       setGuardada(`${c.folio_interno}${estado === "borrador" ? " (borrador)" : ""}`);
     } catch (e) {
@@ -154,6 +173,23 @@ export default function NuevaCompra() {
           </optgroup>
         </select>
       </Campo>
+
+      {origen && origen !== "contacto" && (
+        <Campo etiqueta="Cuenta (correo) con la que compraste" id="cuenta">
+          <select id="cuenta" className={claseInput} value={nuevaCuenta ? "+" : cuentaId} onChange={(e) => {
+            if (e.target.value === "+") { setNuevaCuenta(true); return; }
+            setNuevaCuenta(false); setCuentaId(e.target.value);
+          }}>
+            <option value="">{cuentas.length ? "Elige la cuenta…" : "Sin cuentas registradas"}</option>
+            {cuentas.map((c) => <option key={c.id} value={c.id}>{c.correos?.email ?? c.identificador ?? "Cuenta"}{c.identificador && c.correos ? ` · ${c.identificador}` : ""}</option>)}
+            <option value="+">+ Agregar correo / cuenta</option>
+          </select>
+        </Campo>
+      )}
+      {nuevaCuenta && origen !== "contacto" && (
+        <AltaCuenta plataformaId={origen} plataforma={plataformas.find((p) => p.id === origen)?.nombre ?? ""}
+          onListo={(id) => { setNuevaCuenta(false); cargarCuentas(origen, id); }} onCancelar={() => setNuevaCuenta(false)} />
+      )}
 
       {origen === "contacto" && (
         <Campo etiqueta="Proveedor" id="proveedor">
@@ -274,6 +310,39 @@ function resumenReparto(r: number[]) {
   const grupos = new Map<number, number>();
   r.forEach((x) => grupos.set(x, (grupos.get(x) ?? 0) + 1));
   return [...grupos].map(([v, c]) => `${c} × ${formatoMXN(v)}`).join(" + ");
+}
+
+function AltaCuenta({ plataformaId, plataforma, onListo, onCancelar }: { plataformaId: string; plataforma: string; onListo: (id: string) => void; onCancelar: () => void }) {
+  const [email, setEmail] = useState("");
+  const [identificador, setIdentificador] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  async function guardar() {
+    const correo = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { setError("Escribe un correo válido."); return; }
+    try {
+      // Un correo puede usarse en varias plataformas: se reutiliza si ya existe.
+      const existente = await consulta(db().from("correos").select("id").eq("email", correo).maybeSingle()) as { id: string } | null;
+      const correoId = existente?.id ?? (await consulta(db().from("correos").insert({ email: correo }).select("id").single()) as { id: string }).id;
+      const ya = await consulta(db().from("cuentas_plataforma").select("id").eq("plataforma_id", plataformaId).eq("correo_id", correoId).maybeSingle()) as { id: string } | null;
+      if (ya) { onListo(ya.id); return; }
+      const c = await consulta(db().from("cuentas_plataforma").insert({ plataforma_id: plataformaId, correo_id: correoId, identificador: identificador.trim() || null })
+        .select("id").single()) as { id: string };
+      onListo(c.id);
+    } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <Tarjeta className="flex flex-col gap-2.5">
+      <span className="text-sm font-semibold">Cuenta nueva de {plataforma}</span>
+      <input aria-label="Correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="correo@ejemplo.com" className={claseInput} value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input aria-label="Identificador o nombre de la cuenta (opcional)" placeholder="Nombre o identificador (opcional)" className={claseInput} value={identificador} onChange={(e) => setIdentificador(e.target.value)} />
+      <span className="text-[11px] text-[#5C6066]">Nunca se guardan contraseñas ni códigos. La línea telefónica se vincula en la Fase 2.</span>
+      {error && <Aviso tono="error">{error}</Aviso>}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DAD8D1] text-sm">Cancelar</button>
+        <button type="button" onClick={guardar} className="min-h-11 rounded-xl bg-[#16181B] text-sm font-semibold text-white">Guardar cuenta</button>
+      </div>
+    </Tarjeta>
+  );
 }
 
 function AltaTarjeta({ onListo, onCancelar }: { onListo: (id: string) => void; onCancelar: () => void }) {
