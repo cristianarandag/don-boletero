@@ -42,7 +42,7 @@ export default function NuevaCompra() {
   const [nuevaCuenta, setNuevaCuenta] = useState(false);
 
   useEffect(() => {
-    consulta(db().from("plataformas").select("id, nombre").eq("activa", true).order("nombre")).then((p) => {
+    consulta(db().from("plataformas").select("id, nombre").eq("activa", true).in("uso", ["compra", "ambas"]).order("nombre")).then((p) => {
       setPlataformas(p);
       setOrigen((o) => o || p.find((x) => x.nombre === "Ticketmaster")?.id || p[0]?.id || "");
     });
@@ -156,7 +156,7 @@ export default function NuevaCompra() {
             const nombre = window.prompt("Nombre de la plataforma");
             if (nombre?.trim()) {
               try {
-                const p = await consulta(db().from("plataformas").insert({ nombre: nombre.trim() }).select("id, nombre").single()) as Opcion;
+                const p = await consulta(db().from("plataformas").insert({ nombre: nombre.trim(), uso: "compra" }).select("id, nombre").single()) as Opcion;
                 setPlataformas((x) => [...x, p]); setOrigen(p.id);
               } catch (err) { setError((err as Error).message); }
             }

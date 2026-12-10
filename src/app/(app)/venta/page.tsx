@@ -60,7 +60,7 @@ function VentaContenido() {
 
   useEffect(() => {
     consulta(db().from("contactos").select("id, nombre").eq("es_cliente", true).order("nombre")).then(setContactos).catch(() => {});
-    consulta(db().from("plataformas").select("id, nombre").eq("activa", true).order("nombre")).then(setPlataformas).catch(() => {});
+    consulta(db().from("plataformas").select("id, nombre").eq("activa", true).in("uso", ["venta", "ambas"]).order("nombre")).then(setPlataformas).catch(() => {});
   }, []);
 
   useEffect(() => { if (porConseguirParam) setSinBoletos(true); }, [porConseguirParam]);
@@ -301,10 +301,10 @@ function VentaContenido() {
           <>
           <select aria-label="Plataforma" className={claseInput} value={plataformaId} onChange={async (e) => {
             if (e.target.value === "+") {
-              const nombre = window.prompt("Nombre de la plataforma nueva");
+              const nombre = window.prompt("Nombre de la plataforma de venta (por ejemplo Viagogo o Stadibox)");
               if (nombre?.trim()) {
                 try {
-                  const p = await consulta(db().from("plataformas").insert({ nombre: nombre.trim(), uso: "ambas" }).select("id, nombre").single()) as Opcion;
+                  const p = await consulta(db().from("plataformas").insert({ nombre: nombre.trim(), uso: "venta" }).select("id, nombre").single()) as Opcion;
                   setPlataformas((x) => [...x, p].sort((a, b) => a.nombre.localeCompare(b.nombre))); elegirPlataforma(p);
                 } catch (err) { setError((err as Error).message); }
               }
@@ -313,7 +313,7 @@ function VentaContenido() {
             const p = plataformas.find((x) => x.id === e.target.value);
             if (p) elegirPlataforma(p); else setPlataformaId("");
           }}>
-            <option value="">Elige la plataforma…</option>
+            <option value="">Elige la plataforma de venta…</option>
             {plataformas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             <option value="+">+ Agregar plataforma</option>
           </select>
