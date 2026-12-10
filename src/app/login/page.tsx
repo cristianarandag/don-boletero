@@ -46,8 +46,8 @@ export default function Login() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-5 py-10">
       <div className="flex flex-col items-center gap-3">
-        <img src="/icon.svg" alt="" width={64} height={64} className="rounded-2xl" />
-        <h1 className="text-2xl font-bold">Don Boletero</h1>
+        <img src="/logo.png" alt="Don Boletero" width={240} className="mx-auto h-auto w-60 rounded-2xl" />
+        <h1 className="sr-only">Don Boletero</h1>
       </div>
       <Segmentado
         etiquetaAccesible="Modo"

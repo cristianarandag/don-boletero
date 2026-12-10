@@ -4,6 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Don Boletero",
   description: "Gestión de compraventa de boletos",
+  icons: { icon: "/favicon-32.png", apple: "/icono-180.png" },
   appleWebApp: { capable: true, title: "Don Boletero", statusBarStyle: "default" },
 };
 
