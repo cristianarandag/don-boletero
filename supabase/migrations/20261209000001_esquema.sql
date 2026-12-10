@@ -353,7 +353,11 @@ create table audit_log (
 create or replace function auditar() returns trigger
 language plpgsql security definer as $$
 declare
-  v_usuario uuid := nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+  -- Supabase guarda el usuario en request.jwt.claims (json); versiones anteriores, en request.jwt.claim.sub.
+  v_usuario uuid := coalesce(
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub',
+    nullif(current_setting('request.jwt.claim.sub', true), '')
+  )::uuid;
 begin
   insert into audit_log (usuario, tabla, registro, accion, antes, despues)
   values (
