@@ -113,7 +113,7 @@ export default function Inventario() {
           grupos.get(clave)!.boletos.push(b);
         }
 
-        const expandido = cerrados.has(id) ? false : abiertos.has(id) || funciones.length <= 3 || texto.trim() !== "";
+        const expandido = cerrados.has(id) ? false : abiertos.has(id) || texto.trim() !== "";
         return (
           <Tarjeta key={id} className="flex flex-col gap-2">
             <button onClick={() => alternarEvento(id, expandido)} aria-expanded={expandido} className="flex items-start justify-between gap-2 text-left">
