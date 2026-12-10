@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { db } from "@/lib/datos";
@@ -59,6 +60,19 @@ export default function Mas() {
         <Aviso tono="alerta">Tu usuario es de solo consulta. El administrador puede cambiar tu rol.</Aviso>
       )}
       {perfil?.activo && (
+        <Tarjeta className="flex flex-col py-1">
+          {[
+            { href: "/contactos", titulo: "Contactos", detalle: "Clientes y proveedores, historial y saldos" },
+            { href: "/gastos", titulo: "Gastos", detalle: "Administrativos y otros gastos del negocio" },
+          ].map((l) => (
+            <Link key={l.href} href={l.href} className="flex items-center justify-between gap-2 border-b border-[#EEECE6] py-3 last:border-0">
+              <span className="flex flex-col gap-0.5"><span className="text-[15px] font-semibold">{l.titulo}</span><span className="text-xs text-[#5C6066]">{l.detalle}</span></span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5C6066" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </Link>
+          ))}
+        </Tarjeta>
+      )}
+      {perfil?.activo && (
         <Tarjeta className="flex flex-col gap-2">
           <span className="text-sm font-semibold">Respaldo de tus datos</span>
           <span className="text-[13px] leading-relaxed text-[#5C6066]">
@@ -74,7 +88,7 @@ export default function Mas() {
       <Tarjeta className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">Próximamente (Fase 2 y 3)</span>
         <span className="text-[13px] leading-relaxed text-[#5C6066]">
-          Contactos, cuentas de plataformas, líneas y recargas, tarjetas y sus pagos, gastos, calendario, reportes, Excel y administración de usuarios.
+          Cuentas de plataformas, líneas y recargas, tarjetas y sus pagos, calendario, reportes, Excel y administración de usuarios.
         </span>
       </Tarjeta>
       <Tarjeta className="flex flex-col gap-1.5">

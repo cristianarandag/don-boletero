@@ -612,3 +612,26 @@ describe("Corregir y anular ventas", () => {
     expect(await valor(db, `select count(*)::int from boletos where id = any($1) and estado = 'disponible'`, [bs.map((b) => b.id)])).toBe(5);
   });
 });
+
+describe("Fase 2 · gastos y contactos", () => {
+  test("un gasto administrativo resta del resultado y al anularlo deja de restar", async () => {
+    const g = await valor<string>(db, `select registrar_gasto($1::jsonb)`, [JSON.stringify({ tipo: "administrativo", descripcion: "Papelería", monto_cent: 35_000, fecha_real: "2027-01-08" })]);
+    expect((await resumen(db, ...ENERO)).gastos_cent).toBe(35_000);
+    await db.query(`select anular_gasto($1, 'Capturado dos veces')`, [g]);
+    expect((await resumen(db, ...ENERO)).gastos_cent).toBe(0);
+    await expect(db.query(`select registrar_gasto($1::jsonb)`, [JSON.stringify({ tipo: "comision", monto_cent: 1 })])).rejects.toThrow(/no válido/);
+  });
+
+  test("el resumen del contacto muestra ventas y saldo", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "PB", fila: "1", cantidad: 2, costo_total_cent: 200_000,
+    });
+    await venta(db, {
+      funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-05",
+      boleto_ids: (await boletosDe(db, c)).map((b) => b.id), total_neto_cent: 500_000, pago: "abono", abono_cent: 100_000,
+    });
+    expect(await uno(db, `select ventas, ventas_cent::int as total, saldo_cent::int as saldo from v_contactos_resumen where id = $1`, [cliente]))
+      .toEqual({ ventas: 1, total: 500_000, saldo: 400_000 });
+  });
+});
