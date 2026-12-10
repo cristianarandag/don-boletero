@@ -2,7 +2,7 @@
 export function interpretarAsientos(texto: string): string[] | null {
   const t = texto.replace(/\s/g, "");
   if (!t) return null;
-  const rango = t.match(/^(\d+)(?:-|a|al)(\d+)$/i);
+  const rango = t.match(/^(\d+)(?:-|–|—|a|al)(\d+)$/i); // guion normal o el largo que pone el iPhone
   if (rango) {
     const [a, b] = [Number(rango[1]), Number(rango[2])];
     if (b < a || b - a > 500) return null;

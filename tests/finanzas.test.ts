@@ -67,3 +67,17 @@ describe("motor financiero (TypeScript)", () => {
     expect(() => aCentavos("abc")).toThrow();
   });
 });
+
+import { interpretarAsientos } from "@/lib/asientos";
+
+describe("captura de asientos", () => {
+  test("rangos y listas como se escriben en el iPhone", () => {
+    expect(interpretarAsientos("1-2")).toEqual(["1", "2"]);
+    expect(interpretarAsientos("1–2")).toEqual(["1", "2"]); // guion largo
+    expect(interpretarAsientos("5 al 10")).toHaveLength(6);
+    expect(interpretarAsientos("1,3,5")).toEqual(["1", "3", "5"]);
+    expect(interpretarAsientos("7")).toEqual(["7"]);
+    expect(interpretarAsientos("10-5")).toBeNull();
+    expect(interpretarAsientos("")).toBeNull();
+  });
+});

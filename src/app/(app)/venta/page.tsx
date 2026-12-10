@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { consulta, db, rpc, type Funcion } from "@/lib/datos";
 import { hoyMty } from "@/lib/fechas";
 import { aCentavos, esApertura, formatoMXN } from "@/lib/finanzas";
@@ -38,6 +39,11 @@ function etiquetaGrupo(g: { seccion: string | null; fila: string | null }) {
 }
 
 export default function NuevaVenta() {
+  return <Suspense><VentaContenido /></Suspense>;
+}
+
+function VentaContenido() {
+  const porConseguirParam = useSearchParams().get("por_conseguir");
   const [funcion, setFuncion] = useState<Funcion | null>(null);
   const [sinBoletos, setSinBoletos] = useState(false);
   const [boletos, setBoletos] = useState<Boleto[]>([]);
@@ -66,10 +72,11 @@ export default function NuevaVenta() {
   const [hecho, setHecho] = useState<string | null>(null);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("por_conseguir")) setSinBoletos(true);
     consulta(db().from("contactos").select("id, nombre").eq("es_cliente", true).order("nombre")).then(setContactos).catch(() => {});
     consulta(db().from("plataformas").select("id, nombre").eq("activa", true).order("nombre")).then(setPlataformas).catch(() => {});
   }, []);
+
+  useEffect(() => { if (porConseguirParam) setSinBoletos(true); }, [porConseguirParam]);
 
   function cargarBoletos(f: Funcion | null) {
     setCantidades({}); setManual(null); setBoletos([]);

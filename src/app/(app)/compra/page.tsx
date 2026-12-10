@@ -180,8 +180,15 @@ export default function NuevaCompra() {
         <Campo etiqueta="Fila" id="fila"><input id="fila" className={`${claseInput} font-semibold`} value={fila} onChange={(e) => setFila(e.target.value.toUpperCase())} autoCapitalize="characters" /></Campo>
         {sinNumerar
           ? <Campo etiqueta="Cantidad" id="cant"><input id="cant" inputMode="numeric" className={`${claseInput} font-semibold`} value={cantidad} onChange={(e) => setCantidad(e.target.value)} /></Campo>
-          : <Campo etiqueta="Asientos" id="asi"><input id="asi" placeholder="5-10" className={`${claseInput} font-semibold`} value={asientos} onChange={(e) => setAsientos(e.target.value)} inputMode="numeric" /></Campo>}
+          : <Campo etiqueta="Asientos" id="asi"><input id="asi" placeholder="1-2" className={`${claseInput} font-semibold`} value={asientos} onChange={(e) => setAsientos(e.target.value)} inputMode="text" autoComplete="off" autoCorrect="off" spellCheck={false} /></Campo>}
       </div>
+
+      {!sinNumerar && (
+        <span className="-mt-2 text-[11px] text-[#5C6066]">
+          Asientos: un rango como 1-2 o 5-10, o separados por comas como 1,3,5.
+          {asientos.trim() && (interpretarAsientos(asientos) ? ` Son ${interpretarAsientos(asientos)!.length} boletos.` : " No se entiende ese formato.")}
+        </span>
+      )}
 
       {(secciones.length > 0 || filas.length > 0) && (
         <Tarjeta className="flex flex-col gap-2 py-2.5">

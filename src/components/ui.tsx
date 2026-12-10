@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export function Pantalla({ titulo, children, cerrarA }: { titulo: string; children: ReactNode; cerrarA?: string }) {
   return (
@@ -129,20 +129,44 @@ export function BarraNavegacion() {
       <div className="mx-auto grid max-w-md grid-cols-5 items-center">
         {item(pestañas[0])}
         {item(pestañas[1])}
-        <details className="group relative justify-self-center">
-          <summary aria-label="Captura rápida" className="flex h-[52px] w-[52px] cursor-pointer list-none items-center justify-center rounded-full bg-[#0B6B50] [&::-webkit-details-marker]:hidden">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          </summary>
-          <div className="absolute bottom-16 left-1/2 flex w-56 -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
-            <Link href="/compra" className="px-4 py-3.5 text-[15px] font-semibold">Nueva compra</Link>
-            <Link href="/venta" className="border-t border-[#EEECE6] px-4 py-3.5 text-[15px] font-semibold">Nueva venta</Link>
-            <Link href="/venta?por_conseguir=1" className="border-t border-[#EEECE6] px-4 py-3.5 text-[15px]">Vender sin boletos</Link>
-          </div>
-        </details>
+        <MenuCaptura />
         {item(pestañas[2])}
         {item(pestañas[3])}
       </div>
     </nav>
+  );
+}
+
+/** Botón + con el menú de captura rápida. Se cierra al elegir, al tocar fuera o al cambiar de pantalla. */
+function MenuCaptura() {
+  const [abierto, setAbierto] = useState(false);
+  const ruta = usePathname();
+  const caja = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setAbierto(false), [ruta]);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: PointerEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false); };
+    document.addEventListener("pointerdown", fuera);
+    return () => document.removeEventListener("pointerdown", fuera);
+  }, [abierto]);
+
+  const cerrar = () => setAbierto(false);
+  return (
+    <div ref={caja} className="relative justify-self-center">
+      <button type="button" aria-label="Captura rápida" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}
+        className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#0B6B50]">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"
+          className={`transition-transform ${abierto ? "rotate-45" : ""}`}><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+      {abierto && (
+        <div className="absolute bottom-16 left-1/2 flex w-56 -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
+          <Link href="/compra" onClick={cerrar} className="px-4 py-3.5 text-[15px] font-semibold">Nueva compra</Link>
+          <Link href="/venta" onClick={cerrar} className="border-t border-[#EEECE6] px-4 py-3.5 text-[15px] font-semibold">Nueva venta</Link>
+          <Link href="/venta?por_conseguir=1" onClick={cerrar} className="border-t border-[#EEECE6] px-4 py-3.5 text-[15px]">Vender sin boletos</Link>
+        </div>
+      )}
+    </div>
   );
 }
 
