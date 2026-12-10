@@ -10,13 +10,14 @@ import { Aviso, Cargando, Monto, Pantalla, Tarjeta } from "@/components/ui";
 type Pestaña = "entregar" | "cobrar" | "apartados" | "conseguir";
 
 type VentaDetalle = {
-  id: string; folio_interno: string; total_neto_cent: number; fecha_real: string;
+  id: string; folio_interno: string; folio_externo: string | null; total_neto_cent: number; fecha_real: string;
+  comprador_nombre: string | null; comprador_correo: string | null; comprador_telefono: string | null;
   contactos: { nombre: string } | null; plataformas: { nombre: string } | null;
   funciones: { id: string; fecha_hora: string; eventos: { nombre: string } };
   venta_boletos: { boleto_id: string; entregado: boolean; activo: boolean; boletos: { seccion: string | null; fila: string | null; asiento: string | null } }[];
 };
 
-const SELECT_VENTA = "id, folio_interno, total_neto_cent, fecha_real, contactos(nombre), plataformas(nombre), funciones(id, fecha_hora, eventos(nombre)), venta_boletos(boleto_id, entregado, activo, boletos(seccion, fila, asiento))";
+const SELECT_VENTA = "id, folio_interno, folio_externo, comprador_nombre, comprador_correo, comprador_telefono, total_neto_cent, fecha_real, contactos(nombre), plataformas(nombre), funciones(id, fecha_hora, eventos(nombre)), venta_boletos(boleto_id, entregado, activo, boletos(seccion, fila, asiento))";
 
 export default function Ventas() {
   const [tab, setTab] = useState<Pestaña>("entregar");
@@ -64,8 +65,11 @@ export default function Ventas() {
   );
 }
 
+/** Cliente directo, o plataforma con su orden y el comprador (nombre y correo o teléfono). */
 function quien(v: VentaDetalle) {
-  return v.contactos?.nombre ?? v.plataformas?.nombre ?? "";
+  if (v.contactos) return v.contactos.nombre;
+  return [v.plataformas?.nombre, v.folio_externo && `orden ${v.folio_externo}`, v.comprador_nombre,
+    v.comprador_telefono ?? v.comprador_correo].filter(Boolean).join(" · ");
 }
 
 function lugar(b: { seccion: string | null; fila: string | null; asiento: string | null }) {

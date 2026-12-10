@@ -544,3 +544,20 @@ describe("Corregir compras", () => {
       .toEqual({ f: "2027-01-01", es_apertura: true });
   });
 });
+
+describe("Ventas por plataforma", () => {
+  test("guarda la orden de venta y los datos del comprador (teléfono en Boletomóvil)", async () => {
+    const c = await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-03",
+      seccion: "NA18", fila: "15", asiento_desde: 1, asiento_hasta: 2, costo_total_cent: 300_000,
+    });
+    const bm = await plataforma(db, "Boletomóvil");
+    const v = await venta(db, {
+      funcion_id: funcion, canal: "plataforma", plataforma_id: bm, fecha_real: "2027-01-05",
+      boleto_ids: (await boletosDe(db, c)).map((b) => b.id), total_neto_cent: 500_000, pago: "completo",
+      folio_externo: "BM-998877", comprador_nombre: " Ana López ", comprador_telefono: "8112345678",
+    });
+    expect(await uno(db, `select folio_externo, comprador_nombre, comprador_correo, comprador_telefono from ventas where id = $1`, [v]))
+      .toEqual({ folio_externo: "BM-998877", comprador_nombre: "Ana López", comprador_correo: null, comprador_telefono: "8112345678" });
+  });
+});

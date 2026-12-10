@@ -33,6 +33,9 @@ function VentaContenido() {
   const [sinBoletos, setSinBoletos] = useState(false);
   const [boletos, setBoletos] = useState<Boleto[]>([]);
   const [elegidos, setElegidos] = useState<Set<string>>(new Set());
+  const [compradorNombre, setCompradorNombre] = useState("");
+  const [compradorDato, setCompradorDato] = useState("");
+  const [usarTelefono, setUsarTelefono] = useState(false);
   const [canal, setCanal] = useState<"directa" | "plataforma">("directa");
   const [contactos, setContactos] = useState<Opcion[]>([]);
   const [plataformas, setPlataformas] = useState<Opcion[]>([]);
@@ -88,6 +91,21 @@ function VentaContenido() {
   const nVenta = sinBoletos ? Math.max(0, Math.floor(Number(cantidadPC) || 0)) : seleccion.length;
   const totalCent = precioCent == null ? null : modoPrecio === "total" ? precioCent : precioCent * nVenta;
 
+  function elegirPlataforma(p: Opcion) {
+    setPlataformaId(p.id);
+    // En Boletomóvil el comprador se identifica por teléfono.
+    const telefono = p.nombre.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes("boletomovil");
+    if (telefono !== usarTelefono) { setUsarTelefono(telefono); setCompradorDato(""); }
+  }
+
+  function comprador() {
+    if (canal !== "plataforma") return {};
+    return {
+      comprador_nombre: compradorNombre.trim() || undefined,
+      [usarTelefono ? "comprador_telefono" : "comprador_correo"]: compradorDato.trim() || undefined,
+    };
+  }
+
   function alternar(b: Boleto) {
     const e = new Set(elegidos);
     if (e.has(b.id)) e.delete(b.id); else e.add(b.id);
@@ -132,7 +150,7 @@ function VentaContenido() {
           funcion_id: funcion!.id, canal,
           contacto_id: canal === "directa" ? contactoId : undefined,
           plataforma_id: canal === "plataforma" ? plataformaId : undefined,
-          fecha_real: fecha, folio_externo: folio.trim() || undefined,
+          fecha_real: fecha, folio_externo: folio.trim() || undefined, ...comprador(),
           boleto_ids: seleccion.map((b) => b.id),
           total_neto_cent: totalCent,
           pago: canal === "plataforma" ? "completo" : pago, abono_cent: abonoCent,
@@ -180,7 +198,7 @@ function VentaContenido() {
           funcion_id: funcion!.id, canal,
           contacto_id: canal === "directa" ? contactoId : undefined,
           plataforma_id: canal === "plataforma" ? plataformaId : undefined,
-          fecha_real: fecha, folio_externo: folio.trim() || undefined,
+          fecha_real: fecha, folio_externo: folio.trim() || undefined, ...comprador(),
           compromisos: [{ zona: zona.trim(), cantidad: nVenta, precio_unitario_cent: precioUnit, fecha_compromiso: fechaCompromiso || undefined }],
         },
       });
@@ -193,7 +211,7 @@ function VentaContenido() {
     return (
       <Pantalla titulo="Listo" cerrarA="/">
         <Aviso tono="bien">{hecho}</Aviso>
-        <BotonPrincipal onClick={() => { setHecho(null); setPrecio(""); setAbono(""); setFolio(""); setApartarMin(null); cargarBoletos(funcion); }}>Otra venta del mismo evento</BotonPrincipal>
+        <BotonPrincipal onClick={() => { setHecho(null); setPrecio(""); setAbono(""); setFolio(""); setCompradorNombre(""); setCompradorDato(""); setApartarMin(null); cargarBoletos(funcion); }}>Otra venta del mismo evento</BotonPrincipal>
         <Link href="/ventas" className="flex min-h-12 items-center justify-center text-[15px] font-semibold text-[#0B6B50]">Ir a ventas</Link>
       </Pantalla>
     );
@@ -280,10 +298,41 @@ function VentaContenido() {
             <button type="button" onClick={nuevoContacto} className="min-h-12 shrink-0 rounded-xl border border-[#DAD8D1] bg-white px-3 text-sm">+ Nuevo</button>
           </div>
         ) : (
-          <select aria-label="Plataforma" className={claseInput} value={plataformaId} onChange={(e) => setPlataformaId(e.target.value)}>
+          <>
+          <select aria-label="Plataforma" className={claseInput} value={plataformaId} onChange={async (e) => {
+            if (e.target.value === "+") {
+              const nombre = window.prompt("Nombre de la plataforma nueva");
+              if (nombre?.trim()) {
+                try {
+                  const p = await consulta(db().from("plataformas").insert({ nombre: nombre.trim(), uso: "ambas" }).select("id, nombre").single()) as Opcion;
+                  setPlataformas((x) => [...x, p].sort((a, b) => a.nombre.localeCompare(b.nombre))); elegirPlataforma(p);
+                } catch (err) { setError((err as Error).message); }
+              }
+              return;
+            }
+            const p = plataformas.find((x) => x.id === e.target.value);
+            if (p) elegirPlataforma(p); else setPlataformaId("");
+          }}>
             <option value="">Elige la plataforma…</option>
             {plataformas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            <option value="+">+ Agregar plataforma</option>
           </select>
+          <Campo etiqueta="Orden de venta" id="orden-venta">
+            <input id="orden-venta" placeholder="Número de orden de la plataforma" className={claseInput} value={folio} onChange={(e) => setFolio(e.target.value)} autoCapitalize="characters" />
+          </Campo>
+          <div className="flex flex-col gap-2 rounded-xl bg-[#F4F3EF] p-2.5">
+            <span className="text-xs font-semibold text-[#16181B]">Comprador</span>
+            <input aria-label="Nombre del comprador" placeholder="Nombre del comprador" className={claseInput} value={compradorNombre} onChange={(e) => setCompradorNombre(e.target.value)} autoComplete="off" />
+            {usarTelefono ? (
+              <input aria-label="Teléfono del comprador" placeholder="Teléfono del comprador" type="tel" inputMode="tel" className={claseInput} value={compradorDato} onChange={(e) => setCompradorDato(e.target.value)} autoComplete="off" />
+            ) : (
+              <input aria-label="Correo del comprador" placeholder="Correo del comprador" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" className={claseInput} value={compradorDato} onChange={(e) => setCompradorDato(e.target.value)} autoComplete="off" />
+            )}
+            <button type="button" onClick={() => { setUsarTelefono(!usarTelefono); setCompradorDato(""); }} className="min-h-8 self-start text-xs font-semibold text-[#0B6B50]">
+              {usarTelefono ? "Usar correo en lugar de teléfono" : "Usar teléfono en lugar de correo"}
+            </button>
+          </div>
+          </>
         )}
       </Campo>
 
@@ -323,7 +372,7 @@ function VentaContenido() {
 
       <div className="grid grid-cols-2 gap-2">
         <Campo etiqueta="Fecha real de venta" id="fventa"><input id="fventa" type="date" className={claseInput} value={fecha} max={hoyMty()} onChange={(e) => setFecha(e.target.value)} /></Campo>
-        <Campo etiqueta="Folio externo" id="folio"><input id="folio" placeholder="Opcional" className={claseInput} value={folio} onChange={(e) => setFolio(e.target.value)} /></Campo>
+        {canal === "directa" && <Campo etiqueta="Folio externo" id="folio"><input id="folio" placeholder="Opcional" className={claseInput} value={folio} onChange={(e) => setFolio(e.target.value)} /></Campo>}
       </div>
       {esApertura(fecha) && <Aviso tono="alerta">Operación de apertura: contará el 1 de enero de 2027.</Aviso>}
 
