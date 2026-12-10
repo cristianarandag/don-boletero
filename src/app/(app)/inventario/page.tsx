@@ -38,7 +38,8 @@ export default function Inventario() {
   const [texto, setTexto] = useState("");
   const [filas, setFilas] = useState<Fila[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [abierto, setAbierto] = useState<Set<string>>(new Set());
+  const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
+  const [cerrados, setCerrados] = useState<Set<string>>(new Set());
   const [version, setVersion] = useState(0);
   const [ahora] = useState(() => Date.now());
 
@@ -68,10 +69,10 @@ export default function Inventario() {
     if (s.has(id)) s.delete(id); else s.add(id);
     if (s.size) setEstados(s);
   }
-  function alternarAbierto(id: string) {
-    const s = new Set(abierto);
-    if (s.has(id)) s.delete(id); else s.add(id);
-    setAbierto(s);
+  function alternarEvento(id: string, expandido: boolean) {
+    const ab = new Set(abiertos), ce = new Set(cerrados);
+    if (expandido) { ab.delete(id); ce.add(id); } else { ce.delete(id); ab.add(id); }
+    setAbiertos(ab); setCerrados(ce);
   }
 
   async function cerrar(funcionId: string, evento: string, n: number) {
@@ -112,64 +113,56 @@ export default function Inventario() {
           grupos.get(clave)!.boletos.push(b);
         }
 
+        const expandido = cerrados.has(id) ? false : abiertos.has(id) || funciones.length <= 3 || texto.trim() !== "";
         return (
           <Tarjeta key={id} className="flex flex-col gap-2">
-            <div className="flex items-start justify-between gap-2">
+            <button onClick={() => alternarEvento(id, expandido)} aria-expanded={expandido} className="flex items-start justify-between gap-2 text-left">
               <span className="flex flex-col gap-0.5">
                 <span className="text-[15px] font-semibold">{f.evento}</span>
                 <span className={`text-xs ${paso ? "font-semibold text-[#8A3E06]" : "text-[#5C6066]"}`}>{f.recinto} · {fechaHoraCorta(f.fecha_hora)}{paso ? " · ya pasó" : ""}</span>
               </span>
-              <span className="flex flex-col items-end gap-0.5">
-                <span className="text-sm font-bold">{f.boletos.length}</span>
-                <Monto cent={costo} className="text-xs text-[#5C6066]" />
+              <span className="flex items-start gap-2">
+                <span className="flex flex-col items-end gap-0.5">
+                  <span className="text-sm font-bold">{disponibles} <span className="font-normal text-[#5C6066]">disp. de {f.boletos.length}</span></span>
+                  <Monto cent={costo} className="text-xs text-[#5C6066]" />
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6066" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className={`mt-0.5 transition-transform ${expandido ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
               </span>
-            </div>
+            </button>
 
-            {[...grupos.entries()].map(([clave, g]) => {
-              const llave = `${id}:${clave}`;
+            {expandido && [...grupos.entries()].map(([clave, g]) => {
               const disp = g.boletos.filter((b) => b.estado === "disponible").length;
-              const zonas = vista === "orden" ? [...new Set(g.boletos.map(zona))].join(", ") : "";
+              const zonasDelGrupo = [...new Set(g.boletos.map(zona))];
               return (
-                <div key={clave} className="border-t border-[#EEECE6] pt-2">
-                  <button onClick={() => alternarAbierto(llave)} aria-expanded={abierto.has(llave)} className="flex w-full items-start justify-between gap-2 text-left">
+                <div key={clave} className="flex flex-col gap-1.5 border-t border-[#EEECE6] pt-2">
+                  <div className="flex items-start justify-between gap-2">
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate text-[13px] font-semibold">{g.titulo}</span>
                       {g.detalle && <span className="text-[11px] text-[#5C6066]">{g.detalle}</span>}
-                      {zonas && <span className="text-[11px] text-[#5C6066]">{zonas}</span>}
                     </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs">
-                      <span className="rounded-md bg-[#E6F4EE] px-1.5 py-0.5 font-semibold text-[#084D3A]">{disp} disp.</span>
-                      <span className="text-[#5C6066]">de {g.boletos.length}</span>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5C6066" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className={abierto.has(llave) ? "rotate-180" : ""}><path d="M6 9l6 6 6-6" /></svg>
-                    </span>
-                  </button>
-                  {abierto.has(llave) && (
-                    <div className="mt-2 flex flex-col gap-1.5">
-                      {[...new Set(g.boletos.map(zona))].map((z) => (
-                        <div key={z} className="flex flex-col gap-1">
-                          {vista === "orden" && <span className="text-[11px] font-semibold text-[#5C6066]">{z}</span>}
-                          <div className="flex flex-wrap gap-1">
-                            {g.boletos.filter((b) => zona(b) === z).sort(porAsiento).map((b) => (
-                              <span key={b.id} title={`${b.estado.replace("_", " ")} · costo $${(b.costo_cent / 100).toFixed(2)}`}
-                                className={`min-w-9 rounded-md px-1.5 py-1 text-center text-xs font-semibold ${COLOR[b.estado] ?? ""}`}>
-                                {b.asiento ?? "·"}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                      {vista === "zona" && (
-                        <span className="text-[11px] text-[#5C6066]">
-                          {[...new Set(g.boletos.map((b) => b.correo ?? b.proveedor ?? "sin cuenta"))].join(" · ")}
+                    <span className="shrink-0 rounded-md bg-[#E6F4EE] px-1.5 py-0.5 text-xs font-semibold text-[#084D3A]">{disp} de {g.boletos.length}</span>
+                  </div>
+                  {zonasDelGrupo.map((z) => (
+                    <div key={z} className="flex flex-wrap items-center gap-1">
+                      {vista === "orden" && <span className="mr-1 text-xs text-[#5C6066]">{z}</span>}
+                      {g.boletos.filter((b) => zona(b) === z).sort(porAsiento).map((b) => (
+                        <span key={b.id} title={`${b.estado.replace("_", " ")} · costo $${(b.costo_cent / 100).toFixed(2)}`}
+                          className={`min-w-8 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold ${COLOR[b.estado] ?? ""}`}>
+                          {b.asiento ?? "·"}
                         </span>
-                      )}
+                      ))}
                     </div>
+                  ))}
+                  {vista === "zona" && (
+                    <span className="text-[11px] text-[#5C6066]">
+                      {[...new Set(g.boletos.map((b) => b.correo ?? b.proveedor ?? "sin cuenta"))].join(" · ")}
+                    </span>
                   )}
                 </div>
               );
             })}
 
-            {paso && disponibles > 0 && (
+            {expandido && paso && disponibles > 0 && (
               <button onClick={() => cerrar(id, f.evento, disponibles)} className="min-h-11 rounded-[10px] border border-[#C2570C] text-sm font-semibold text-[#8A3E06]">
                 Marcar {disponibles} como no vendidos
               </button>
