@@ -684,3 +684,35 @@ describe("Fase 3 · reportes", () => {
     expect((await resumen(db, ...ENERO)).resultado_cent).toBe(2_000_000);
   });
 });
+
+describe("Fase 3 · usuarios", () => {
+  async function usuario(email: string): Promise<string> {
+    return valor<string>(db, `insert into auth.users (email, raw_user_meta_data) values ($1, jsonb_build_object('nombre', $1::text)) returning id`, [email]);
+  }
+  async function como(id: string, sql: string, params: unknown[] = []) {
+    await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [id]);
+    try { return await db.query(sql, params); } finally {
+      await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+    }
+  }
+
+  test("el admin aprueba y cambia roles; nadie se cambia a sí mismo; siempre queda un admin", async () => {
+    const admin = await usuario("admin@x.com");
+    const otro = await usuario("otro@x.com");
+    const lista = await como(admin, `select * from listar_usuarios()`);
+    expect(lista.rows).toHaveLength(2);
+    expect(lista.rows.find((r) => (r as { usuario_id: string }).usuario_id === otro)).toMatchObject({ activo: false, rol: "consulta", correo: "otro@x.com" });
+
+    await como(admin, `select actualizar_usuario($1::uuid, 'ventas', true)`, [otro]);
+    expect(await valor(db, `select rol || ':' || activo from perfiles where usuario_id = $1`, [otro])).toBe("ventas:true");
+
+    await expect(como(admin, `select actualizar_usuario($1::uuid, 'consulta', false)`, [admin])).rejects.toThrow(/propio/);
+    await expect(como(otro, `select * from listar_usuarios()`)).rejects.toThrow(/administrador/);
+    await expect(como(otro, `select actualizar_usuario($1::uuid, 'consulta', true)`, [admin])).rejects.toThrow(/administrador/);
+
+    // Segundo admin quita al primero: permitido porque queda uno activo.
+    await como(admin, `select actualizar_usuario($1::uuid, 'administrador', true)`, [otro]);
+    await como(otro, `select actualizar_usuario($1::uuid, 'consulta', true)`, [admin]);
+    expect(await valor(db, `select count(*)::int from perfiles where rol = 'administrador' and activo`)).toBe(1);
+  });
+});
