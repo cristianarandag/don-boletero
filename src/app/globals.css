@@ -22,3 +22,15 @@ body {
 html[data-privado] .privado {
   filter: blur(9px);
 }
+
+/* En iPhone, un campo de fecha vacío se ve en blanco y casi invisible */
+input.campo-fecha {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  text-align: left;
+}
+input.campo-fecha::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}

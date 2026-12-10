@@ -16,6 +16,7 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
   const [evento, setEvento] = useState<(EventoBuscado & { recinto_id: string }) | null>(null);
   const [funciones, setFunciones] = useState<FuncionFila[]>([]);
   const [nuevaFecha, setNuevaFecha] = useState("");
+  const [nuevaHora, setNuevaHora] = useState("21:00");
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +56,7 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
   async function agregarFecha() {
     if (!evento || !nuevaFecha) return;
     try {
-      const f = await consulta(db().from("funciones").insert({ evento_id: evento.evento_id, fecha_hora: new Date(nuevaFecha).toISOString() })
+      const f = await consulta(db().from("funciones").insert({ evento_id: evento.evento_id, fecha_hora: aISO(nuevaFecha, nuevaHora) })
         .select("id, fecha_hora").single()) as FuncionFila;
       setFunciones((x) => [...x, f]);
       setNuevaFecha("");
@@ -84,14 +85,13 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
           <span className="text-[15px] font-semibold">{evento.nombre} <span className="font-normal text-[#5C6066]">· {evento.recinto}</span></span>
           <button type="button" onClick={() => setEvento(null)} className="min-h-11 text-[13px] font-semibold text-[#0B6B50]">Cambiar</button>
         </div>
-        <span className="text-xs text-[#5C6066]">¿Qué fecha?</span>
+        {funciones.length > 0 && <span className="text-xs text-[#5C6066]">¿Qué fecha?</span>}
         <div className="flex flex-wrap gap-1.5">
           {funciones.map((f) => <Chip key={f.id} onClick={() => elegirFuncion(f)}>{fechaHoraCorta(f.fecha_hora)}</Chip>)}
         </div>
-        <div className="flex gap-2">
-          <input type="datetime-local" aria-label="Nueva fecha" className={claseInput} value={nuevaFecha} onChange={(e) => setNuevaFecha(e.target.value)} />
-          <button type="button" onClick={agregarFecha} disabled={!nuevaFecha} className="min-h-12 shrink-0 rounded-xl bg-[#16181B] px-3 text-sm font-semibold text-white disabled:opacity-40">Agregar</button>
-        </div>
+        <span className="text-xs text-[#5C6066]">{funciones.length ? "¿Otra fecha?" : "Este evento aún no tiene fecha. Agrégala:"}</span>
+        <FechaEvento fecha={nuevaFecha} hora={nuevaHora} onFecha={setNuevaFecha} onHora={setNuevaHora} idBase="nf" />
+        <button type="button" onClick={agregarFecha} disabled={!nuevaFecha} className="min-h-12 rounded-xl bg-[#16181B] px-3 text-sm font-semibold text-white disabled:opacity-40">Agregar fecha</button>
         {error && <Aviso tono="error">{error}</Aviso>}
       </div>
     );
@@ -129,6 +129,7 @@ function AltaEvento({ nombreInicial, onCreado, onCancelar }: { nombreInicial: st
   const [recintoNuevo, setRecintoNuevo] = useState("");
   const [ciudad, setCiudad] = useState("Monterrey");
   const [fecha, setFecha] = useState("");
+  const [hora, setHora] = useState("21:00");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -138,7 +139,9 @@ function AltaEvento({ nombreInicial, onCreado, onCancelar }: { nombreInicial: st
 
   async function crear() {
     setError(null);
-    if (!nombre.trim() || !fecha || (!recintoId && !recintoNuevo.trim())) { setError("Faltan nombre, recinto o fecha."); return; }
+    if (!nombre.trim()) { setError("Escribe el nombre del evento."); return; }
+    if (!recintoId && !recintoNuevo.trim()) { setError("Escribe el nombre del recinto."); return; }
+    if (!fecha) { setError("Falta la fecha del evento."); return; }
     setGuardando(true);
     try {
       // Antes de crear, revisa coincidencias para evitar duplicados.
@@ -153,7 +156,7 @@ function AltaEvento({ nombreInicial, onCreado, onCancelar }: { nombreInicial: st
         rid = r.id; rnombre = r.nombre;
       }
       const ev = await consulta(db().from("eventos").insert({ nombre: nombre.trim(), recinto_id: rid }).select("id").single()) as { id: string };
-      const f = await consulta(db().from("funciones").insert({ evento_id: ev.id, fecha_hora: new Date(fecha).toISOString() }).select("id, fecha_hora").single()) as FuncionFila;
+      const f = await consulta(db().from("funciones").insert({ evento_id: ev.id, fecha_hora: aISO(fecha, hora) }).select("id, fecha_hora").single()) as FuncionFila;
       onCreado({ id: f.id, fecha_hora: f.fecha_hora, evento_id: ev.id, evento: nombre.trim(), recinto: rnombre, recinto_id: rid });
     } catch (e) { setError((e as Error).message); setGuardando(false); }
   }
@@ -161,20 +164,30 @@ function AltaEvento({ nombreInicial, onCreado, onCancelar }: { nombreInicial: st
   return (
     <div className="flex flex-col gap-3 rounded-xl bg-white p-3">
       <span className="text-[15px] font-semibold">Evento nuevo</span>
-      <Campo etiqueta="Nombre" id="ev-nombre"><input id="ev-nombre" className={claseInput} value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo>
-      <Campo etiqueta="Recinto" id="ev-recinto">
-        <select id="ev-recinto" className={claseInput} value={recintoId} onChange={(e) => setRecintoId(e.target.value)}>
-          <option value="">+ Recinto nuevo</option>
-          {recintos.map((r) => <option key={r.id} value={r.id}>{r.nombre}{r.ciudad ? ` · ${r.ciudad}` : ""}</option>)}
-        </select>
-      </Campo>
+      <Campo etiqueta="Nombre del evento" id="ev-nombre"><input id="ev-nombre" className={claseInput} value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo>
+      {recintos.length > 0 && (
+        <Campo etiqueta="Recinto" id="ev-recinto">
+          <select id="ev-recinto" className={claseInput} value={recintoId} onChange={(e) => setRecintoId(e.target.value)}>
+            <option value="">+ Agregar un recinto nuevo</option>
+            {recintos.map((r) => <option key={r.id} value={r.id}>{r.nombre}{r.ciudad ? ` · ${r.ciudad}` : ""}</option>)}
+          </select>
+        </Campo>
+      )}
       {!recintoId && (
-        <div className="grid grid-cols-[2fr_1fr] gap-2">
-          <input aria-label="Nombre del recinto" placeholder="Estadio BBVA" className={claseInput} value={recintoNuevo} onChange={(e) => setRecintoNuevo(e.target.value)} />
-          <input aria-label="Ciudad" className={claseInput} value={ciudad} onChange={(e) => setCiudad(e.target.value)} />
+        <div className="flex flex-col gap-2 rounded-xl bg-[#F4F3EF] p-2.5">
+          <span className="text-xs font-semibold text-[#16181B]">{recintos.length ? "Recinto nuevo" : "Recinto · escribe el primero"}</span>
+          <div className="grid grid-cols-[3fr_2fr] gap-2">
+            <Campo etiqueta="Nombre del recinto" id="ev-rnombre">
+              <input id="ev-rnombre" placeholder="Ej. Estadio BBVA" className={claseInput} value={recintoNuevo} onChange={(e) => setRecintoNuevo(e.target.value)} />
+            </Campo>
+            <Campo etiqueta="Ciudad" id="ev-ciudad">
+              <input id="ev-ciudad" className={claseInput} value={ciudad} onChange={(e) => setCiudad(e.target.value)} />
+            </Campo>
+          </div>
+          <span className="text-[11px] text-[#5C6066]">Se guarda al crear el evento y la próxima vez aparece en la lista.</span>
         </div>
       )}
-      <Campo etiqueta="Fecha y hora" id="ev-fecha"><input id="ev-fecha" type="datetime-local" className={claseInput} value={fecha} onChange={(e) => setFecha(e.target.value)} /></Campo>
+      <FechaEvento fecha={fecha} hora={hora} onFecha={setFecha} onHora={setHora} idBase="ev" />
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancelar} className="min-h-12 rounded-xl border border-[#DAD8D1] text-sm">Cancelar</button>
@@ -186,4 +199,32 @@ function AltaEvento({ nombreInicial, onCreado, onCancelar }: { nombreInicial: st
 
 function confirmarDuplicado(nombre: string) {
   return window.confirm(`Ya existe "${nombre}". ¿Crear de todos modos un evento nuevo?`);
+}
+
+/** Fecha del evento (obligatoria) y hora, con vista previa legible. */
+function FechaEvento({ fecha, hora, onFecha, onHora, idBase }: {
+  fecha: string; hora: string; onFecha: (v: string) => void; onHora: (v: string) => void; idBase: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-[3fr_2fr] gap-2">
+        <Campo etiqueta="Fecha del evento" id={`${idBase}-fecha`}>
+          <input id={`${idBase}-fecha`} type="date" required className={`${claseInput} campo-fecha ${fecha ? "" : "border-[#C2570C]"}`} value={fecha} onChange={(e) => onFecha(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Hora" id={`${idBase}-hora`}>
+          <input id={`${idBase}-hora`} type="time" className={`${claseInput} campo-fecha`} value={hora} onChange={(e) => onHora(e.target.value)} />
+        </Campo>
+      </div>
+      <span className={`text-xs ${fecha ? "font-semibold text-[#0B6B50]" : "text-[#8A3E06]"}`}>
+        {fecha
+          ? `Evento: ${new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${fecha}T00:00:00Z`))} · ${hora || "sin hora"}`
+          : "Toca el campo para elegir la fecha del evento."}
+      </span>
+    </div>
+  );
+}
+
+/** Fecha y hora locales (Monterrey) a ISO. */
+function aISO(fecha: string, hora: string) {
+  return new Date(`${fecha}T${hora || "21:00"}:00-06:00`).toISOString();
 }
