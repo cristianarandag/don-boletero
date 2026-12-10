@@ -7,6 +7,7 @@ import { diasHasta, fechaLarga, hoyEstadistico, hoyMty, inicioDeAnio, primeroDeM
 import { diasDelMes, estadoRecuperacion, promedioDiarioMes, proyeccionMensual } from "@/lib/finanzas";
 import { Aviso, Cargando, Monto, Tarjeta } from "@/components/ui";
 import { diasDesdeRespaldo } from "@/lib/respaldo";
+import { periodos } from "@/lib/tarjetas";
 
 type Resumen = {
   inversion_cent: number; ventas_cent: number; gastos_cent: number; resultado_cent: number;
@@ -26,6 +27,8 @@ type Datos = {
   apartadosRevision: number;
   cobrosVencidos: number;
   porCerrar: { funcion_id: string; evento: string; disponibles: number; costo_cent: number }[];
+  recargas: { numero: string; proxima_recarga: string }[];
+  pagosTarjeta: { alias: string; pago: string; totalCent: number }[];
 };
 
 async function cargar(hoy: string): Promise<Datos> {
@@ -40,6 +43,30 @@ async function cargar(hoy: string): Promise<Datos> {
   const porEntregar = await consulta(db().from("v_por_entregar")
     .select("folio_interno, fecha_evento, boletos_por_entregar").order("fecha_evento"));
   const porCerrar = await consulta(db().from("v_funciones_por_cerrar").select("funcion_id, evento, disponibles, costo_cent").order("fecha_hora"));
+  // Recargas que vencen en los próximos 2 días (o ya vencidas).
+  const limiteRecarga = new Date(Date.parse(`${hoyMty()}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
+  const recargas = await consulta(db().from("lineas").select("numero, proxima_recarga").eq("estado", "activa")
+    .lte("proxima_recarga", limiteRecarga).order("proxima_recarga")).catch(() => []) as { numero: string; proxima_recarga: string }[];
+  // Pagos de tarjeta no marcados que vencen en los próximos 7 días o ya vencieron.
+  const pagosTarjeta: Datos["pagosTarjeta"] = [];
+  try {
+    const tjs = await consulta(db().from("tarjetas").select("id, alias, dia_corte, dia_limite").not("dia_corte", "is", null).not("dia_limite", "is", null)) as
+      { id: string; alias: string; dia_corte: number; dia_limite: number }[];
+    if (tjs.length) {
+      const cs = await consulta(db().from("compras").select("tarjeta_id, fecha_real, costo_total_cent, gastos_directos_cent").in("tarjeta_id", tjs.map((t) => t.id)).eq("estado", "confirmada")) as
+        { tarjeta_id: string; fecha_real: string; costo_total_cent: number; gastos_directos_cent: number }[];
+      const ps = await consulta(db().from("tarjeta_pagos").select("tarjeta_id, fecha_corte")) as { tarjeta_id: string; fecha_corte: string }[];
+      const limitePago = new Date(Date.parse(`${hoyMty()}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+      for (const t of tjs) {
+        const pers = periodos(cs.filter((c) => c.tarjeta_id === t.id).map((c) => ({ fecha_real: c.fecha_real, total_cent: c.costo_total_cent + c.gastos_directos_cent })), t.dia_corte, t.dia_limite);
+        for (const p of pers) {
+          if (p.pago && p.corte < hoyMty() && p.pago <= limitePago && !ps.some((x) => x.tarjeta_id === t.id && x.fecha_corte === p.corte)) {
+            pagosTarjeta.push({ alias: t.alias, pago: p.pago, totalCent: p.totalCent });
+          }
+        }
+      }
+    }
+  } catch { /* sin permiso o sin tarjetas */ }
   const { count: apartadosRevision } = await db().from("apartados").select("id", { count: "exact", head: true }).eq("estado", "en_revision");
   return {
     anual,
@@ -54,6 +81,8 @@ async function cargar(hoy: string): Promise<Datos> {
     apartadosRevision: apartadosRevision ?? 0,
     cobrosVencidos: porCobrar.filter((r) => (r.dias_atraso ?? 0) > 0).length,
     porCerrar,
+    recargas,
+    pagosTarjeta: pagosTarjeta.sort((a, b) => a.pago.localeCompare(b.pago)),
   };
 }
 
@@ -202,7 +231,7 @@ export default function Inicio() {
 
               <Tarjeta className="flex flex-col py-1.5">
                 <h2 className="mt-2 mb-1 text-[15px] font-semibold">Pendientes</h2>
-                {datos.porEntregar.n === 0 && datos.apartadosRevision === 0 && datos.cobrosVencidos === 0 && datos.porCerrar.length === 0 && diasRespaldo !== null && diasRespaldo < 7 && (
+                {datos.porEntregar.n === 0 && datos.apartadosRevision === 0 && datos.cobrosVencidos === 0 && datos.porCerrar.length === 0 && datos.recargas.length === 0 && datos.pagosTarjeta.length === 0 && diasRespaldo !== null && diasRespaldo < 7 && (
                   <p className="py-2.5 text-sm text-[#5C6066]">Nada pendiente por ahora.</p>
                 )}
                 {datos.porEntregar.n > 0 && (
@@ -215,6 +244,15 @@ export default function Inicio() {
                 {(diasRespaldo === null || diasRespaldo >= 7) && (
                   <Pendiente href="/mas" titulo={diasRespaldo === null ? "Descarga tu primer respaldo" : `Último respaldo hace ${diasRespaldo} días`}
                     detalle="Más › Descargar respaldo. Guárdalo fuera del teléfono." />
+                )}
+                {datos.pagosTarjeta.map((p) => (
+                  <Pendiente key={`${p.alias}-${p.pago}`} href="/tarjetas" alerta
+                    titulo={`Pago de tarjeta ${p.alias} · ${fechaCortaISO(p.pago)}`}
+                    detalle={`Compras del periodo: ${(p.totalCent / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" })}`} />
+                ))}
+                {datos.recargas.length > 0 && (
+                  <Pendiente href="/lineas" titulo={`${datos.recargas.length} ${datos.recargas.length === 1 ? "línea por recargar" : "líneas por recargar"}`}
+                    detalle={datos.recargas.slice(0, 3).map((r) => `${r.numero} · ${fechaCortaISO(r.proxima_recarga)}`).join(", ")} />
                 )}
                 {datos.porCerrar.map((f) => (
                   <Pendiente key={f.funcion_id} href="/inventario" alerta
@@ -231,6 +269,10 @@ export default function Inicio() {
       </div>
     </main>
   );
+}
+
+function fechaCortaISO(f: string) {
+  return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${f}T00:00:00Z`));
 }
 
 function Pendiente({ href, titulo, detalle, alerta }: { href: string; titulo: string; detalle?: string; alerta?: boolean }) {

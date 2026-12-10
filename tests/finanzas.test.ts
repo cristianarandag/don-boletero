@@ -81,3 +81,33 @@ describe("captura de asientos", () => {
     expect(interpretarAsientos("")).toBeNull();
   });
 });
+
+import { corteDe, pagoDe, periodos } from "@/lib/tarjetas";
+
+describe("tarjetas: cortes y pagos", () => {
+  test("una compra antes o en el día de corte entra en ese corte; después, en el siguiente", () => {
+    expect(corteDe("2027-01-10", 15)).toBe("2027-01-15");
+    expect(corteDe("2027-01-15", 15)).toBe("2027-01-15");
+    expect(corteDe("2027-01-16", 15)).toBe("2027-02-15");
+    expect(corteDe("2026-12-20", 15)).toBe("2027-01-15"); // cruza de año
+  });
+  test("día de corte 31 en meses cortos usa el último día", () => {
+    expect(corteDe("2027-02-10", 31)).toBe("2027-02-28");
+    expect(corteDe("2027-03-01", 31)).toBe("2027-03-31");
+  });
+  test("el pago límite es el siguiente día límite después del corte", () => {
+    expect(pagoDe("2027-01-15", 5)).toBe("2027-02-05");
+    expect(pagoDe("2027-01-05", 25)).toBe("2027-01-25");
+  });
+  test("agrupa compras por estado de cuenta", () => {
+    const r = periodos([
+      { fecha_real: "2027-01-03", total_cent: 100_000 },
+      { fecha_real: "2027-01-14", total_cent: 50_000 },
+      { fecha_real: "2027-01-20", total_cent: 30_000 },
+    ], 15, 5);
+    expect(r).toEqual([
+      { corte: "2027-02-15", pago: "2027-03-05", totalCent: 30_000, compras: 1 },
+      { corte: "2027-01-15", pago: "2027-02-05", totalCent: 150_000, compras: 2 },
+    ]);
+  });
+});

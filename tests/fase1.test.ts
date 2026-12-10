@@ -635,3 +635,31 @@ describe("Fase 2 · gastos y contactos", () => {
       .toEqual({ ventas: 1, total: 500_000, saldo: 400_000 });
   });
 });
+
+describe("Fase 2 · cuentas y tarjetas", () => {
+  test("probar una cuenta guarda el historial y el resumen cuenta sus boletos", async () => {
+    const correo = await valor<string>(db, `insert into correos (email) values ('a@x.com') returning id`);
+    const cuenta = await valor<string>(db, `insert into cuentas_plataforma (plataforma_id, correo_id) values ($1, $2) returning id`, [tm, correo]);
+    await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, cuenta_id: cuenta, fecha_real: "2027-01-03",
+      seccion: "PB", fila: "1", cantidad: 3, costo_total_cent: 300_000,
+    });
+    await db.query(`update cuentas_plataforma set estado_codigos = 'no_recibe', ultima_prueba = '2027-01-04' where id = $1`, [cuenta]);
+    expect(await uno(db, `select estado_codigos, fecha::text from cuenta_incidencias where cuenta_id = $1`, [cuenta]))
+      .toEqual({ estado_codigos: "no_recibe", fecha: "2027-01-04" });
+    expect(await uno(db, `select correo, disponibles, compras from v_cuentas_resumen where id = $1`, [cuenta]))
+      .toEqual({ correo: "a@x.com", disponibles: 3, compras: 1 });
+  });
+
+  test("marcar pagada una tarjeta no cambia la inversión ni los gastos", async () => {
+    const t = await valor<string>(db, `insert into tarjetas (banco, alias, ultimos_4, dia_corte, dia_limite) values ('BBVA', 'Oro', '1234', 15, 5) returning id`);
+    await compra(db, {
+      funcion_id: funcion, plataforma_id: tm, tarjeta_id: t, fecha_real: "2027-01-03",
+      seccion: "PB", fila: "2", cantidad: 1, costo_total_cent: 100_000,
+    });
+    const antes = await resumen(db, ...ENERO);
+    await db.query(`insert into tarjeta_pagos (tarjeta_id, fecha_corte, monto_cent, pagado_en) values ($1, '2027-01-15', 100000, '2027-01-20')`, [t]);
+    const despues = await resumen(db, ...ENERO);
+    expect([despues.inversion_cent, despues.gastos_cent]).toEqual([antes.inversion_cent, antes.gastos_cent]);
+  });
+});

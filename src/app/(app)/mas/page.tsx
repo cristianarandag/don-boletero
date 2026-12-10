@@ -64,6 +64,9 @@ export default function Mas() {
           {[
             { href: "/contactos", titulo: "Contactos", detalle: "Clientes y proveedores, historial y saldos" },
             { href: "/gastos", titulo: "Gastos", detalle: "Administrativos y otros gastos del negocio" },
+            { href: "/tarjetas", titulo: "Tarjetas", detalle: "Cortes, pagos próximos y cuánto debes" },
+            { href: "/lineas", titulo: "Líneas", detalle: "Recargas y recordatorios" },
+            { href: "/cuentas", titulo: "Cuentas", detalle: "Correos, códigos y boletos en cada cuenta" },
           ].map((l) => (
             <Link key={l.href} href={l.href} className="flex items-center justify-between gap-2 border-b border-[#EEECE6] py-3 last:border-0">
               <span className="flex flex-col gap-0.5"><span className="text-[15px] font-semibold">{l.titulo}</span><span className="text-xs text-[#5C6066]">{l.detalle}</span></span>
@@ -88,7 +91,7 @@ export default function Mas() {
       <Tarjeta className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">Próximamente (Fase 2 y 3)</span>
         <span className="text-[13px] leading-relaxed text-[#5C6066]">
-          Cuentas de plataformas, líneas y recargas, tarjetas y sus pagos, calendario, reportes, Excel y administración de usuarios.
+          Calendario, reportes, Excel y administración de usuarios.
         </span>
       </Tarjeta>
       <Tarjeta className="flex flex-col gap-1.5">
