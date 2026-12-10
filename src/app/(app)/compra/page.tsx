@@ -6,6 +6,7 @@ import { consulta, db, rpc, type Funcion } from "@/lib/datos";
 import { hoyMty } from "@/lib/fechas";
 import { aCentavos, esApertura, formatoMXN, prorratear } from "@/lib/finanzas";
 import { SelectorEvento } from "@/components/SelectorEvento";
+import { SelectorLinea } from "@/components/SelectorLinea";
 import { interpretarAsientos } from "@/lib/asientos";
 import { Aviso, BotonPrincipal, Campo, Chip, Pantalla, Segmentado, Tarjeta, claseInput } from "@/components/ui";
 
@@ -315,17 +316,22 @@ function resumenReparto(r: number[]) {
 function AltaCuenta({ plataformaId, plataforma, onListo, onCancelar }: { plataformaId: string; plataforma: string; onListo: (id: string) => void; onCancelar: () => void }) {
   const [email, setEmail] = useState("");
   const [identificador, setIdentificador] = useState("");
+  const [lineaId, setLineaId] = useState("");
   const [error, setError] = useState<string | null>(null);
   async function guardar() {
     const correo = email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { setError("Escribe un correo válido."); return; }
+    if (!lineaId) { setError("Elige o escribe el teléfono ligado a la cuenta."); return; }
     try {
       // Un correo puede usarse en varias plataformas: se reutiliza si ya existe.
       const existente = await consulta(db().from("correos").select("id").eq("email", correo).maybeSingle()) as { id: string } | null;
       const correoId = existente?.id ?? (await consulta(db().from("correos").insert({ email: correo }).select("id").single()) as { id: string }).id;
       const ya = await consulta(db().from("cuentas_plataforma").select("id").eq("plataforma_id", plataformaId).eq("correo_id", correoId).maybeSingle()) as { id: string } | null;
-      if (ya) { onListo(ya.id); return; }
-      const c = await consulta(db().from("cuentas_plataforma").insert({ plataforma_id: plataformaId, correo_id: correoId, identificador: identificador.trim() || null })
+      if (ya) {
+        await consulta(db().from("cuentas_plataforma").update({ linea_id: lineaId }).eq("id", ya.id).is("linea_id", null).select("id"));
+        onListo(ya.id); return;
+      }
+      const c = await consulta(db().from("cuentas_plataforma").insert({ plataforma_id: plataformaId, correo_id: correoId, linea_id: lineaId, identificador: identificador.trim() || null })
         .select("id").single()) as { id: string };
       onListo(c.id);
     } catch (e) { setError((e as Error).message); }
@@ -334,8 +340,11 @@ function AltaCuenta({ plataformaId, plataforma, onListo, onCancelar }: { platafo
     <Tarjeta className="flex flex-col gap-2.5">
       <span className="text-sm font-semibold">Cuenta nueva de {plataforma}</span>
       <input aria-label="Correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="correo@ejemplo.com" className={claseInput} value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Campo etiqueta="Teléfono ligado a la cuenta" id="cuenta-linea">
+        <SelectorLinea id="cuenta-linea" valor={lineaId} onCambio={setLineaId} />
+      </Campo>
       <input aria-label="Identificador o nombre de la cuenta (opcional)" placeholder="Nombre o identificador (opcional)" className={claseInput} value={identificador} onChange={(e) => setIdentificador(e.target.value)} />
-      <span className="text-[11px] text-[#5C6066]">Nunca se guardan contraseñas ni códigos. La línea telefónica se vincula en la Fase 2.</span>
+      <span className="text-[11px] text-[#5C6066]">Nunca se guardan contraseñas ni códigos. El número queda en Líneas para sus recargas.</span>
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DAD8D1] text-sm">Cancelar</button>

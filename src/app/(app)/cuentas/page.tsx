@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { consulta, db } from "@/lib/datos";
 import { fechaCorta, hoyMty } from "@/lib/fechas";
 import { Aviso, Campo, Cargando, Chip, Pantalla, Tarjeta, claseInput } from "@/components/ui";
+import { SelectorLinea } from "@/components/SelectorLinea";
 
 type Cuenta = {
   id: string; plataforma_id: string; plataforma: string; correo: string | null; identificador: string | null;
@@ -23,7 +24,7 @@ const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu
 export default function Cuentas() {
   const [cuentas, setCuentas] = useState<Cuenta[] | null>(null);
   const [texto, setTexto] = useState("");
-  const [soloProblemas, setSoloProblemas] = useState(false);
+  const [filtro, setFiltro] = useState<"todas" | "problemas" | "sinTelefono">("todas");
   const [abierta, setAbierta] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -36,15 +37,20 @@ export default function Cuentas() {
   const t = normal(texto.trim());
   const visibles = (cuentas ?? []).filter((c) =>
     (!t || normal(`${c.correo ?? ""} ${c.plataforma} ${c.identificador ?? ""} ${c.linea ?? ""}`).includes(t)) &&
-    (!soloProblemas || c.estado_codigos !== "normal" || c.estado !== "activa"));
+    (filtro === "todas" || (filtro === "problemas" && (c.estado_codigos !== "normal" || c.estado !== "activa")) || (filtro === "sinTelefono" && !c.linea_id)));
+  const sinTelefono = (cuentas ?? []).filter((c) => !c.linea_id && c.estado === "activa").length;
 
   return (
     <Pantalla titulo="Cuentas" cerrarA="/mas">
       <input aria-label="Buscar cuenta" placeholder="Busca por correo, plataforma o línea" className={claseInput} value={texto} onChange={(e) => setTexto(e.target.value)} />
-      <div className="flex gap-1.5">
-        <Chip activo={!soloProblemas} onClick={() => setSoloProblemas(false)}>Todas</Chip>
-        <Chip activo={soloProblemas} onClick={() => setSoloProblemas(true)}>Con problemas o sin probar</Chip>
+      <div className="flex flex-wrap gap-1.5">
+        <Chip activo={filtro === "todas"} onClick={() => setFiltro("todas")}>Todas</Chip>
+        <Chip activo={filtro === "sinTelefono"} onClick={() => setFiltro("sinTelefono")}>Sin teléfono</Chip>
+        <Chip activo={filtro === "problemas"} onClick={() => setFiltro("problemas")}>Con problemas o sin probar</Chip>
       </div>
+      {sinTelefono > 0 && filtro !== "sinTelefono" && (
+        <Aviso tono="alerta">{sinTelefono} {sinTelefono === 1 ? "cuenta no tiene" : "cuentas no tienen"} teléfono ligado. Ábrela y elige o escribe su número.</Aviso>
+      )}
       <span className="text-[11px] text-[#5C6066]">Las cuentas nuevas se agregan desde Nueva compra. Nunca se guardan contraseñas ni códigos.</span>
       {error && <Aviso tono="error">{error}</Aviso>}
       {!cuentas && !error && <Cargando />}
@@ -64,7 +70,10 @@ export default function Cuentas() {
                   {c.ultima_prueba ? ` · probada ${fechaCorta(`${c.ultima_prueba}T12:00:00Z`)}` : ""}
                 </span>
               </span>
-              <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${cod.clase}`}>{cod.texto}</span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${cod.clase}`}>{cod.texto}</span>
+                {!c.linea_id && <span className="rounded-md bg-[#FFF4E8] px-1.5 py-0.5 text-[11px] font-semibold text-[#8A3E06]">Sin teléfono</span>}
+              </span>
             </button>
             {abierta === c.id && <Ficha c={c} onCambio={() => setVersion((v) => v + 1)} />}
           </Tarjeta>
@@ -77,7 +86,6 @@ export default function Cuentas() {
 type Incidencia = { id: number; estado_codigos: string; nota: string | null; fecha: string };
 
 function Ficha({ c, onCambio }: { c: Cuenta; onCambio: () => void }) {
-  const [lineas, setLineas] = useState<{ id: string; numero: string }[]>([]);
   const [lineaId, setLineaId] = useState(c.linea_id ?? "");
   const [estado, setEstado] = useState(c.estado);
   const [identificador, setIdentificador] = useState(c.identificador ?? "");
@@ -85,7 +93,6 @@ function Ficha({ c, onCambio }: { c: Cuenta; onCambio: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    consulta(db().from("lineas").select("id, numero").order("numero")).then(setLineas).catch(() => {});
     consulta(db().from("cuenta_incidencias").select("id, estado_codigos, nota, fecha").eq("cuenta_id", c.id).order("creado_en", { ascending: false }).limit(10))
       .then((h) => setHistorial(h as Incidencia[])).catch(() => {});
   }, [c.id]);
@@ -120,11 +127,8 @@ function Ficha({ c, onCambio }: { c: Cuenta; onCambio: () => void }) {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Campo etiqueta="Línea vinculada" id={`cl-${c.id}`}>
-          <select id={`cl-${c.id}`} className={claseInput} value={lineaId} onChange={(e) => setLineaId(e.target.value)}>
-            <option value="">Sin línea</option>
-            {lineas.map((l) => <option key={l.id} value={l.id}>{l.numero}</option>)}
-          </select>
+        <Campo etiqueta="Teléfono ligado" id={`cl-${c.id}`}>
+          <SelectorLinea id={`cl-${c.id}`} valor={lineaId} onCambio={setLineaId} />
         </Campo>
         <Campo etiqueta="Estado de la cuenta" id={`ce-${c.id}`}>
           <select id={`ce-${c.id}`} className={claseInput} value={estado} onChange={(e) => setEstado(e.target.value)}>
