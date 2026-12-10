@@ -24,6 +24,7 @@ type Datos = {
   porEntregar: { n: number; proxima?: { folio_interno: string; fecha_evento: string; boletos_por_entregar: number } };
   apartadosRevision: number;
   cobrosVencidos: number;
+  porCerrar: { funcion_id: string; evento: string; disponibles: number; costo_cent: number }[];
 };
 
 async function cargar(hoy: string): Promise<Datos> {
@@ -37,6 +38,7 @@ async function cargar(hoy: string): Promise<Datos> {
   const porCobrar = await consulta(db().from("v_cuentas_por_cobrar").select("saldo_cent, dias_atraso"));
   const porEntregar = await consulta(db().from("v_por_entregar")
     .select("folio_interno, fecha_evento, boletos_por_entregar").order("fecha_evento"));
+  const porCerrar = await consulta(db().from("v_funciones_por_cerrar").select("funcion_id, evento, disponibles, costo_cent").order("fecha_hora"));
   const { count: apartadosRevision } = await db().from("apartados").select("id", { count: "exact", head: true }).eq("estado", "en_revision");
   return {
     anual,
@@ -50,6 +52,7 @@ async function cargar(hoy: string): Promise<Datos> {
     porEntregar: { n: porEntregar.length, proxima: porEntregar[0] },
     apartadosRevision: apartadosRevision ?? 0,
     cobrosVencidos: porCobrar.filter((r) => (r.dias_atraso ?? 0) > 0).length,
+    porCerrar,
   };
 }
 
@@ -196,7 +199,7 @@ export default function Inicio() {
 
               <Tarjeta className="flex flex-col py-1.5">
                 <h2 className="mt-2 mb-1 text-[15px] font-semibold">Pendientes</h2>
-                {datos.porEntregar.n === 0 && datos.apartadosRevision === 0 && datos.cobrosVencidos === 0 && (
+                {datos.porEntregar.n === 0 && datos.apartadosRevision === 0 && datos.cobrosVencidos === 0 && datos.porCerrar.length === 0 && (
                   <p className="py-2.5 text-sm text-[#5C6066]">Nada pendiente por ahora.</p>
                 )}
                 {datos.porEntregar.n > 0 && (
@@ -206,6 +209,11 @@ export default function Inicio() {
                 {datos.apartadosRevision > 0 && (
                   <Pendiente href="/ventas?tab=apartados" alerta titulo={`${datos.apartadosRevision} ${datos.apartadosRevision === 1 ? "apartado vencido" : "apartados vencidos"} · en revisión`} detalle="Confírmalos, extiéndelos o libéralos" />
                 )}
+                {datos.porCerrar.map((f) => (
+                  <Pendiente key={f.funcion_id} href="/inventario" alerta
+                    titulo={`${f.evento} ya pasó: ${f.disponibles} ${f.disponibles === 1 ? "boleto" : "boletos"} sin vender`}
+                    detalle="Confírmalos como no vendidos en Inventario cuando ya no los vayas a vender" />
+                ))}
                 {datos.cobrosVencidos > 0 && (
                   <Pendiente href="/ventas?tab=cobrar" alerta titulo={`${datos.cobrosVencidos} ${datos.cobrosVencidos === 1 ? "cobro vencido" : "cobros vencidos"}`} detalle="Revisa las cuentas por cobrar" />
                 )}
