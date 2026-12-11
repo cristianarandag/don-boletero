@@ -35,7 +35,7 @@ const STUB_SUPABASE = `
 export async function nuevaBase(): Promise<PGlite> {
   const db = await PGlite.create({ extensions: { pg_trgm, unaccent } });
   await db.exec(STUB_SUPABASE);
-  for (const archivo of readdirSync(MIGRACIONES).filter((f) => f.endsWith(".sql")).sort()) {
+  for (const archivo of readdirSync(MIGRACIONES).filter((f) => f.endsWith(".sql") && !f.includes("avisos_programados")).sort()) {
     try {
       await db.exec(readFileSync(join(MIGRACIONES, archivo), "utf8"));
     } catch (e) {

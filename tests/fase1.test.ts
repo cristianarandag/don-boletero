@@ -760,3 +760,44 @@ describe("Fase 3 · importar compras", () => {
     expect(otraVez[0].estado).toBe("duplicada");
   });
 });
+
+describe("Fase 3 · avisos", () => {
+  const AHORA = "2027-02-10T16:00:00Z"; // 10:00 en Monterrey
+  const avisos = async () =>
+    (await db.query<{ clave: string; titulo: string; cuerpo: string; roles: string[] }>(`select * from avisos_pendientes($1::timestamptz)`, [AHORA])).rows;
+
+  test("apartados por vencer y vencidos, cobros, recargas y tarjetas", async () => {
+    expect(await avisos()).toEqual([]);
+    const t = await valor<string>(db, `insert into tarjetas (banco, alias, ultimos_4, dia_corte, dia_limite) values ('BBVA', 'Azul', '1234', 25, 15) returning id`);
+    const c = await compra(db, { funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-20", cantidad: 6, costo_total_cent: 600_000, tarjeta_id: t });
+    const b = await boletosDe(db, c);
+    await db.query(`select apartar(array[$1::uuid], 60, $2::uuid, $3::timestamptz)`, [b[0].id, cliente, AHORA]);
+    await db.query(`select apartar(array[$1::uuid], 10, null, $2::timestamptz - interval '1 hour')`, [b[1].id, AHORA]);
+    await venta(db, { funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-02-01",
+      boleto_ids: [b[2].id], total_neto_cent: 200_000, pago: "credito", vence_cobro: "2027-02-05" });
+    await db.query(`insert into lineas (numero, proxima_recarga) values ('8110000000', '2027-02-11')`);
+
+    const r = await avisos();
+    const por = (p: string) => r.find((x) => x.clave.startsWith(p));
+    expect(por("apartado-vence")?.cuerpo).toMatch(/1 boleto de .* vence a las 11:00/);
+    expect(por("apartado-revision")?.cuerpo).toMatch(/ya venció/);
+    expect(por("cobros")?.cuerpo).toMatch(/1 venta por cobrar \(\$2,000.00\), 1 vencida/);
+    expect(por("recargas")?.cuerpo).toMatch(/8110000000 se recarga mañana/);
+    // Corte 25/01, pago 15/02: faltan 5 días, todavía no avisa.
+    expect(por("tarjeta")).toBeUndefined();
+    const despues = (await db.query<{ clave: string; cuerpo: string }>(`select * from avisos_pendientes('2027-02-13T16:00:00Z')`)).rows;
+    expect(despues.find((x) => x.clave.startsWith("tarjeta"))?.cuerpo).toMatch(/Azul ·1234: \$6,000.00 vence el 15\/02/);
+    await db.query(`insert into tarjeta_pagos (tarjeta_id, fecha_corte, monto_cent, pagado_en) values ($1, '2027-01-25', 600000, '2027-02-12')`, [t]);
+    expect((await db.query(`select * from avisos_pendientes('2027-02-13T16:00:00Z') where clave like 'tarjeta%'`)).rows).toHaveLength(0);
+    // De noche solo apartados.
+    const noche = (await db.query<{ clave: string }>(`select * from avisos_pendientes('2027-02-11T08:00:00Z')`)).rows;
+    expect(noche).toEqual([]);
+  });
+
+  test("fechas de tarjeta igual que en la app", async () => {
+    expect(await valor(db, `select corte_de('2027-01-31', 30)::text`)).toBe("2027-02-28");
+    expect(await valor(db, `select corte_de('2027-01-20', 25)::text`)).toBe("2027-01-25");
+    expect(await valor(db, `select pago_de('2027-01-25', 15)::text`)).toBe("2027-02-15");
+    expect(await valor(db, `select pago_de('2027-01-05', 25)::text`)).toBe("2027-01-25");
+  });
+});

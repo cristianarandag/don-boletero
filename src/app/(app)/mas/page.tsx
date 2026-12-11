@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { db } from "@/lib/datos";
 import { descargarRespaldo, diasDesdeRespaldo } from "@/lib/respaldo";
 import { Aviso, Pantalla, Tarjeta } from "@/components/ui";
+import { TarjetaAvisos } from "@/components/Avisos";
 
 const ROLES: Record<string, string> = {
   administrador: "Administrador", compras: "Compras", ventas: "Ventas", finanzas: "Finanzas", consulta: "Consulta",
@@ -92,12 +93,7 @@ export default function Mas() {
           </button>
         </Tarjeta>
       )}
-      <Tarjeta className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">Próximamente</span>
-        <span className="text-[13px] leading-relaxed text-[#5C6066]">
-          Notificaciones.
-        </span>
-      </Tarjeta>
+      {perfil?.activo && <TarjetaAvisos rol={perfil.rol} />}
       <Tarjeta className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">Instalar en el iPhone</span>
         <span className="text-[13px] leading-relaxed text-[#5C6066]">
