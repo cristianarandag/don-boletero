@@ -122,3 +122,4 @@ begin
 end $$;
 
 grant execute on function bitacora(date, date, uuid, text[], text, uuid, bigint, int) to authenticated;
+revoke execute on function bitacora(date, date, uuid, text[], text, uuid, bigint, int) from public, anon;
