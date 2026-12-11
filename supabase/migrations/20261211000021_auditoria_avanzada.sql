@@ -52,10 +52,13 @@ language plpgsql set search_path = public as $$
 begin
   raise exception 'La bitácora de auditoría no se puede modificar ni borrar';
 end $$;
-drop trigger if exists bitacora_inmutable on audit_log;
-create trigger bitacora_inmutable before update or delete on audit_log
-  for each row execute function bitacora_inmutable();
-revoke insert, update, delete, truncate on audit_log from anon, authenticated;
+-- Escribir en audit_log ya está cerrado por RLS (no hay políticas de insert/update/delete).
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'bitacora_inmutable') then
+    create trigger bitacora_inmutable before update or delete on audit_log
+      for each row execute function bitacora_inmutable();
+  end if;
+end $$;
 
 -- Consulta agrupada por operación (solo administrador).
 -- p_buscar: texto libre (folio, nombre, asiento…); p_registro: id de una compra/venta y todo lo ligado a ella.
@@ -72,7 +75,9 @@ begin
   end if;
 
   with filas as (
-    select a.*, coalesce(a.txid, -a.id) as grupo,
+    -- Una operación = misma transacción. creado_en (now()) también es igual dentro de una
+    -- transacción y distingue el historial anterior, que recibió un mismo txid al crear la columna.
+    select a.*, min(a.id) over (partition by a.txid, a.creado_en) as grupo,
            coalesce(a.despues, a.antes) as fila
     from audit_log a
     where (p_desde is null or a.creado_en >= (p_desde::timestamp at time zone 'America/Monterrey'))
@@ -116,6 +121,4 @@ begin
   return v;
 end $$;
 
-revoke execute on function bitacora(date, date, uuid, text[], text, uuid, bigint, int) from public, anon;
 grant execute on function bitacora(date, date, uuid, text[], text, uuid, bigint, int) to authenticated;
-revoke execute on function bitacora_inmutable() from public, anon, authenticated;
