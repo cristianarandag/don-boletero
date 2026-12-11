@@ -71,7 +71,8 @@ export default function Mas() {
             { href: "/lineas", titulo: "Líneas", detalle: "Recargas y recordatorios" },
             { href: "/cuentas", titulo: "Cuentas", detalle: "Correos, códigos y boletos en cada cuenta" },
             { href: "/excel", titulo: "Excel", detalle: "Exportar todo e importar compras anteriores" },
-            ...(perfil.rol === "administrador" ? [{ href: "/usuarios", titulo: "Usuarios", detalle: "Aprobar accesos y cambiar roles" }] : []),
+            ...(perfil.rol === "administrador" ? [{ href: "/usuarios", titulo: "Usuarios", detalle: "Aprobar accesos y cambiar roles" },
+              { href: "/auditoria", titulo: "Auditoría", detalle: "Quién cambió qué y cuándo" }] : []),
           ].map((l) => (
             <Link key={l.href} href={l.href} className="flex items-center justify-between gap-2 border-b border-[#EEECE6] py-3 last:border-0">
               <span className="flex flex-col gap-0.5"><span className="text-[15px] font-semibold">{l.titulo}</span><span className="text-xs text-[#5C6066]">{l.detalle}</span></span>

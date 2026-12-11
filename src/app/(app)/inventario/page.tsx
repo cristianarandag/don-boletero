@@ -6,6 +6,8 @@ import { fechaCorta, fechaHoraCorta } from "@/lib/fechas";
 import { Aviso, Cargando, Chip, Monto, Pantalla, Segmentado, Tarjeta, claseInput } from "@/components/ui";
 import { EditarCompra } from "@/components/EditarCompra";
 import { formatoMXN } from "@/lib/finanzas";
+import { useRol } from "@/lib/rol";
+import Link from "next/link";
 
 type Fila = {
   id: string; estado: string; seccion: string | null; fila: string | null; asiento: string | null; costo_cent: number;
@@ -41,6 +43,7 @@ const porAsiento = (a: Fila, b: Fila) =>
   zona(a).localeCompare(zona(b), "es", { numeric: true }) || Number(a.asiento) - Number(b.asiento);
 
 export default function Inventario() {
+  const esAdmin = useRol() === "administrador";
   const [estados, setEstados] = useState<Set<string>>(new Set(["disponible", "apartado"]));
   const [vista, setVista] = useState<"zona" | "orden">("orden");
   const [texto, setTexto] = useState("");
@@ -157,7 +160,13 @@ export default function Inventario() {
                     <span className="flex shrink-0 flex-col items-end gap-1">
                       <span className="rounded-md bg-[#E6F4EE] px-1.5 py-0.5 text-xs font-semibold text-[#084D3A]">{disp} de {g.boletos.length}</span>
                       {vista === "orden" && editando !== clave && (
-                        <button onClick={() => setEditando(clave)} className="min-h-8 px-1 text-xs font-semibold text-[#0B6B50]">Editar</button>
+                        <span className="flex gap-2">
+                          {esAdmin && (
+                            <Link href={`/auditoria?registro=${clave}&titulo=${encodeURIComponent(g.boletos[0]?.compra_folio ?? "")}&volver=/inventario`}
+                              className="min-h-8 px-1 text-xs font-semibold text-[#5C6066]">Historial</Link>
+                          )}
+                          <button onClick={() => setEditando(clave)} className="min-h-8 px-1 text-xs font-semibold text-[#0B6B50]">Editar</button>
+                        </span>
                       )}
                     </span>
                   </div>

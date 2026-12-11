@@ -7,6 +7,7 @@ import { diasHasta, fechaCorta, fechaHoraCorta, hoyMty } from "@/lib/fechas";
 import { aCentavos } from "@/lib/finanzas";
 import { Aviso, Cargando, Monto, Pantalla, Tarjeta, claseInput } from "@/components/ui";
 import { EditarVenta } from "@/components/EditarVenta";
+import { useRol } from "@/lib/rol";
 
 type Pestaña = "entregar" | "cobrar" | "apartados" | "conseguir" | "todas";
 
@@ -140,6 +141,7 @@ function Fila2({ etiqueta, children }: { etiqueta: string; children: React.React
 
 /** Tarjeta de venta: resumen siempre visible; al tocarla muestra comprador y de qué orden de compra sale cada boleto. */
 function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; acciones?: React.ReactNode; extra?: React.ReactNode; recargar: () => void }) {
+  const esAdmin = useRol() === "administrador";
   const [abierta, setAbierta] = useState(false);
   const [editando, setEditando] = useState(false);
   const activos = v.venta_boletos.filter((b) => b.activo);
@@ -242,7 +244,13 @@ function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; accio
               onListo={() => { setEditando(false); recargar(); }}
             />
           ) : (
-            <button type="button" onClick={() => setEditando(true)} className="min-h-10 rounded-[10px] border border-[#DAD8D1] text-sm font-semibold text-[#0B6B50]">Editar o anular venta</button>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setEditando(true)} className="min-h-10 flex-1 rounded-[10px] border border-[#DAD8D1] text-sm font-semibold text-[#0B6B50]">Editar o anular venta</button>
+              {esAdmin && (
+                <Link href={`/auditoria?registro=${v.id}&titulo=${encodeURIComponent(v.folio_interno)}&volver=/ventas`}
+                  className="flex min-h-10 items-center rounded-[10px] border border-[#DAD8D1] px-3 text-sm font-semibold text-[#3D4045]">Historial</Link>
+              )}
+            </div>
           )}
         </div>
       )}

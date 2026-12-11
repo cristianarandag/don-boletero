@@ -801,3 +801,37 @@ describe("Fase 3 · avisos", () => {
     expect(await valor(db, `select pago_de('2027-01-05', 25)::text`)).toBe("2027-01-25");
   });
 });
+
+describe("Fase 3 · auditoría", () => {
+  test("agrupa por operación, muestra solo lo que cambió y no se puede borrar", async () => {
+    const admin = await valor<string>(db, `insert into auth.users (email, raw_user_meta_data) values ('aud@x.com', '{"nombre":"Cris"}') returning id`);
+    await db.query(`update perfiles set rol = 'administrador', activo = true where usuario_id = $1::uuid`, [admin]);
+    await db.query(`select set_config('request.jwt.claim.sub', $1::text, false)`, [admin]);
+    try {
+      await db.query("begin");
+      const c = await compra(db, { funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-05", cantidad: 3, costo_total_cent: 30_000 });
+      await db.query("commit");
+      await db.query(`update compras set notas = 'nota nueva' where id = $1`, [c]);
+      await db.query(`update compras set notas = 'nota nueva' where id = $1`, [c]); // sin cambio real: no se registra
+
+      const r = (await db.query<{ b: { nombre: string; cambios: { tabla: string; accion: string; folio: string; campos?: Record<string, unknown[]> }[] }[] }>(
+        `select bitacora(p_registro => $1::uuid) b`, [c])).rows[0].b;
+      expect(r).toHaveLength(2);
+      expect(r[0].nombre).toBe("Cris");
+      expect(r[0].cambios).toHaveLength(1);
+      expect(r[0].cambios[0].campos).toEqual({ notas: [null, "nota nueva"] });
+      const alta = r[1].cambios;
+      expect(alta.filter((x) => x.tabla === "boletos")).toHaveLength(3);
+      expect(alta.find((x) => x.tabla === "compras")?.accion).toBe("INSERT");
+      expect(alta.every((x) => x.folio?.startsWith("C-"))).toBe(true);
+
+      const porTexto = (await db.query<{ b: unknown[] }>(`select bitacora(p_buscar => 'nota nueva') b`)).rows[0].b;
+      expect(porTexto).toHaveLength(1);
+      await expect(db.query(`delete from audit_log`)).rejects.toThrow(/no se puede/);
+      await expect(db.query(`update audit_log set accion = 'x'`)).rejects.toThrow(/no se puede/);
+    } finally {
+      await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+    }
+    await expect(db.query(`select bitacora()`)).rejects.toThrow(/administrador/);
+  });
+});
