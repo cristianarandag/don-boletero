@@ -716,3 +716,47 @@ describe("Fase 3 · usuarios", () => {
     expect(await valor(db, `select count(*)::int from perfiles where rol = 'administrador' and activo`)).toBe(1);
   });
 });
+
+describe("Fase 3 · importar compras", () => {
+  async function comoAdmin<T>(sql: string, params: unknown[] = []): Promise<T> {
+    const id = (await db.query<{ id: string }>(`select id from auth.users where email = 'imp@x.com'`)).rows[0]?.id
+      ?? await valor<string>(db, `insert into auth.users (email) values ('imp@x.com') returning id`);
+    await db.query(`update perfiles set rol = 'administrador', activo = true where usuario_id = $1::uuid`, [id]);
+    await db.query(`select set_config('request.jwt.claim.sub', $1::text, false)`, [id]);
+    try { return (await db.query(sql, params)).rows[0] as T; } finally {
+      await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+    }
+  }
+  const filas = [
+    { evento: "Luis Miguel", recinto: "Estadio Nuevo", fecha_funcion: "2027-03-01T21:00", fecha_compra: "2026-11-20",
+      plataforma: "ticketmaster", folio: "A-1", correo: "Uno@Correo.com", seccion: "PB", fila: "3", asientos: ["1", "2"], costo_total_cent: 500_000 },
+    { evento: "luis miguel", recinto: "estadio nuevo", fecha_funcion: "2027-03-01T21:00", fecha_compra: "2026-11-20",
+      plataforma: "Ticketmaster", folio: "A-2", seccion: "PB", fila: "3", asientos: ["2", "3"], costo_total_cent: 500_000 },
+    { evento: "Otro", recinto: "Estadio Nuevo", fecha_funcion: "2027-03-02T21:00", fecha_compra: "2026-11-20",
+      plataforma: "Ticketmaster", folio: "A-1", cantidad: 2, costo_total_cent: 100 },
+    { evento: "Otro", recinto: "Estadio Nuevo", fecha_funcion: "2027-03-02T21:00", fecha_compra: "2026-11-20",
+      plataforma: "Plataforma Inventada", cantidad: 2, costo_total_cent: 100 },
+    { evento: "Otro", recinto: "Estadio Nuevo", fecha_funcion: "2027-03-02T21:00", fecha_compra: "2026-11-21",
+      plataforma: "Superboletos", cantidad: 4, costo_total_cent: 1_000 },
+  ];
+
+  test("vista previa no escribe; aplicar importa solo lo válido y no duplica al repetir", async () => {
+    const antes = await valor<number>(db, `select count(*)::int from compras`);
+    const previa = (await comoAdmin<{ r: { estado: string; mensaje?: string }[] }>(`select importar_compras($1::jsonb, false) r`, [JSON.stringify(filas)])).r;
+    expect(previa.map((x) => x.estado)).toEqual(["nueva", "duplicada", "duplicada", "error", "nueva"]);
+    expect(previa[0].mensaje).toMatch(/recinto Estadio Nuevo/);
+    expect(previa[3].mensaje).toMatch(/no existe/);
+    expect(await valor<number>(db, `select count(*)::int from compras`)).toBe(antes);
+    expect(await valor<number>(db, `select count(*)::int from recintos where nombre = 'Estadio Nuevo'`)).toBe(0);
+
+    const hecho = (await comoAdmin<{ r: { estado: string; folio?: string }[] }>(`select importar_compras($1::jsonb, true) r`, [JSON.stringify(filas)])).r;
+    expect(hecho.map((x) => x.estado)).toEqual(["importada", "duplicada", "duplicada", "error", "importada"]);
+    expect(await valor<number>(db, `select count(*)::int from compras`)).toBe(antes + 2);
+    expect(await valor<number>(db, `select count(*)::int from eventos where nombre in ('Luis Miguel', 'Otro')`)).toBe(2);
+    expect(await valor<boolean>(db, `select es_apertura from compras where folio_externo = 'A-1'`)).toBe(true);
+    expect(await valor<string>(db, `select c.email from compras co join cuentas_plataforma cp on cp.id = co.cuenta_id join correos c on c.id = cp.correo_id where co.folio_externo = 'A-1'`)).toBe("uno@correo.com");
+
+    const otraVez = (await comoAdmin<{ r: { estado: string }[] }>(`select importar_compras($1::jsonb, true) r`, [JSON.stringify([filas[0]])])).r;
+    expect(otraVez[0].estado).toBe("duplicada");
+  });
+});
