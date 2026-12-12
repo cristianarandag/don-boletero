@@ -30,6 +30,11 @@ export function SelectorLinea({ valor, onCambio, id, plataformaId, cuentaId }:
       .catch(() => {});
   }, [plataformaId, cuentaId]);
 
+  // Si el teléfono sugerido ya lo usa otra cuenta de esta plataforma, se quita para que elija otro.
+  useEffect(() => {
+    if (valor && ocupadas.has(valor)) onCambio("");
+  }, [valor, ocupadas, onCambio]);
+
   async function guardar() {
     setError(null);
     const limpio = numero.replace(/\D/g, "");

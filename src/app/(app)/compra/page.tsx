@@ -13,6 +13,8 @@ import { Aviso, BotonPrincipal, Campo, Chip, Pantalla, Segmentado, Tarjeta, clas
 type Opcion = { id: string; nombre: string };
 type Tarjeta = { id: string; banco: string; alias: string; ultimos_4: string };
 type Cuenta = { id: string; identificador: string | null; correos: { email: string } | null };
+/** Correo registrado en otras plataformas, que se puede ligar a esta al guardar. */
+type CorreoOtro = { id: string; email: string; lineaSugerida: string | null; en: string[] };
 
 export default function NuevaCompra() {
   const [funcion, setFuncion] = useState<Funcion | null>(null);
@@ -41,6 +43,9 @@ export default function NuevaCompra() {
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [cuentaId, setCuentaId] = useState("");
   const [nuevaCuenta, setNuevaCuenta] = useState(false);
+  const [otrosCorreos, setOtrosCorreos] = useState<CorreoOtro[]>([]);
+  const [correoALigar, setCorreoALigar] = useState<CorreoOtro | null>(null);
+  const [lineaALigar, setLineaALigar] = useState("");
 
   useEffect(() => {
     consulta(db().from("plataformas").select("id, nombre").eq("activa", true).in("uso", ["compra", "ambas"]).order("nombre")).then((p) => {
@@ -59,7 +64,20 @@ export default function NuevaCompra() {
   }
 
   function cargarCuentas(plataformaId: string, elegir?: string) {
-    if (!plataformaId || plataformaId === "contacto") { setCuentas([]); setCuentaId(""); return; }
+    setCorreoALigar(null);
+    if (!plataformaId || plataformaId === "contacto") { setCuentas([]); setCuentaId(""); setOtrosCorreos([]); return; }
+    // Correos que ya existen en otras plataformas y aún no en esta: se ofrecen como sugerencia.
+    consulta(db().from("correos").select("id, email, cuentas_plataforma(plataforma_id, linea_id, estado, plataformas(nombre))").order("email"))
+      .then((cs) => {
+        type Fila = { id: string; email: string; cuentas_plataforma: { plataforma_id: string; linea_id: string | null; estado: string; plataformas: { nombre: string } | null }[] };
+        setOtrosCorreos((cs as unknown as Fila[])
+          .filter((c) => !c.cuentas_plataforma.some((x) => x.plataforma_id === plataformaId))
+          .map((c) => ({
+            id: c.id, email: c.email,
+            lineaSugerida: c.cuentas_plataforma.find((x) => x.linea_id && x.estado === "activa")?.linea_id ?? c.cuentas_plataforma.find((x) => x.linea_id)?.linea_id ?? null,
+            en: c.cuentas_plataforma.map((x) => x.plataformas?.nombre ?? "").filter(Boolean),
+          })));
+      }).catch(() => setOtrosCorreos([]));
     consulta(db().from("cuentas_plataforma").select("id, identificador, correos(email)")
       .eq("plataforma_id", plataformaId).eq("estado", "activa").order("creado_en"))
       .then((c) => {
@@ -83,6 +101,7 @@ export default function NuevaCompra() {
       .then((f) => setFilas(f.map((x) => x.fila))).catch(() => {});
   }, [funcion, seccion]);
 
+  const nombrePlataforma = plataformas.find((p) => p.id === origen)?.nombre ?? "esta plataforma";
   const lista = sinNumerar ? null : interpretarAsientos(asientos);
   const n = sinNumerar ? Math.max(0, Math.floor(Number(cantidad) || 0)) : lista?.length ?? 0;
   const costoCent = useMemo(() => { try { return costo ? aCentavos(costo) : null; } catch { return null; } }, [costo]);
@@ -98,15 +117,26 @@ export default function NuevaCompra() {
     if (costoCent == null) return setError("Escribe el costo.");
     if (gastosCent == null) return setError("Los gastos directos no son un importe válido.");
     if (origen === "contacto" && !contactoId) return setError("Elige el proveedor.");
+    if (correoALigar && !lineaALigar) return setError(`Elige el teléfono de la cuenta de ${correoALigar.email} en esta plataforma.`);
     setGuardando(true);
     try {
+      // Si eligió un correo de otra plataforma, primero se crea su cuenta en esta.
+      let cuentaUsada = cuentaId;
+      if (correoALigar && origen !== "contacto") {
+        const ya = await consulta(db().from("cuentas_plataforma").select("id").eq("plataforma_id", origen).eq("correo_id", correoALigar.id).maybeSingle()) as { id: string } | null;
+        cuentaUsada = ya?.id ?? (await consulta(db().from("cuentas_plataforma")
+          .insert({ plataforma_id: origen, correo_id: correoALigar.id, linea_id: lineaALigar }).select("id").single()) as { id: string }).id;
+        setCuentaId(cuentaUsada);
+        setCorreoALigar(null);
+        cargarCuentas(origen, cuentaUsada);
+      }
       const id = await rpc<string>("registrar_compra", {
         p: {
           funcion_id: funcion.id,
           plataforma_id: origen !== "contacto" ? origen : undefined,
           contacto_id: origen === "contacto" ? contactoId : undefined,
           tarjeta_id: tarjetaId || undefined,
-          cuenta_id: origen !== "contacto" && cuentaId ? cuentaId : undefined,
+          cuenta_id: origen !== "contacto" && cuentaUsada ? cuentaUsada : undefined,
           fecha_real: fecha,
           folio_externo: folio.trim() || undefined,
           seccion: seccion.trim() || undefined,
@@ -117,7 +147,7 @@ export default function NuevaCompra() {
           estado,
         },
       });
-      if (cuentaId && origen !== "contacto") localStorage.setItem(`cuenta:${origen}`, cuentaId);
+      if (cuentaUsada && origen !== "contacto") localStorage.setItem(`cuenta:${origen}`, cuentaUsada);
       const c = await consulta(db().from("compras").select("folio_interno").eq("id", id).single()) as { folio_interno: string };
       setGuardada(`${c.folio_interno}${estado === "borrador" ? " (borrador)" : ""}`);
     } catch (e) {
@@ -177,15 +207,44 @@ export default function NuevaCompra() {
 
       {origen && origen !== "contacto" && (
         <Campo etiqueta="Cuenta (correo) con la que compraste" id="cuenta">
-          <select id="cuenta" className={claseInput} value={nuevaCuenta ? "+" : cuentaId} onChange={(e) => {
-            if (e.target.value === "+") { setNuevaCuenta(true); return; }
-            setNuevaCuenta(false); setCuentaId(e.target.value);
+          <select id="cuenta" className={claseInput} value={nuevaCuenta ? "+" : correoALigar ? `correo:${correoALigar.id}` : cuentaId} onChange={(e) => {
+            const v = e.target.value;
+            if (v === "+") { setNuevaCuenta(true); setCorreoALigar(null); return; }
+            setNuevaCuenta(false);
+            if (v.startsWith("correo:")) {
+              const c = otrosCorreos.find((x) => `correo:${x.id}` === v) ?? null;
+              setCorreoALigar(c); setLineaALigar(c?.lineaSugerida ?? ""); setCuentaId("");
+              return;
+            }
+            setCorreoALigar(null); setCuentaId(v);
           }}>
-            <option value="">{cuentas.length ? "Elige la cuenta…" : "Sin cuentas registradas"}</option>
-            {cuentas.map((c) => <option key={c.id} value={c.id}>{c.correos?.email ?? c.identificador ?? "Cuenta"}{c.identificador && c.correos ? ` · ${c.identificador}` : ""}</option>)}
-            <option value="+">+ Agregar correo / cuenta</option>
+            <option value="">{cuentas.length || otrosCorreos.length ? "Elige la cuenta…" : "Sin cuentas registradas"}</option>
+            {cuentas.length > 0 && (
+              <optgroup label={`Cuentas de ${nombrePlataforma}`}>
+                {cuentas.map((c) => <option key={c.id} value={c.id}>{c.correos?.email ?? c.identificador ?? "Cuenta"}{c.identificador && c.correos ? ` · ${c.identificador}` : ""}</option>)}
+              </optgroup>
+            )}
+            {otrosCorreos.length > 0 && (
+              <optgroup label={`Tus otros correos (se ligan a ${nombrePlataforma})`}>
+                {otrosCorreos.map((c) => <option key={c.id} value={`correo:${c.id}`}>{c.email}</option>)}
+              </optgroup>
+            )}
+            <option value="+">+ Agregar correo nuevo</option>
           </select>
         </Campo>
+      )}
+      {correoALigar && origen !== "contacto" && (
+        <Tarjeta className="flex flex-col gap-2.5">
+          <span className="text-[13px] leading-relaxed">
+            <b>{correoALigar.email}</b> ya está en {correoALigar.en.join(", ") || "otra plataforma"}. Al guardar la compra queda ligado también a <b>{nombrePlataforma}</b>.
+          </span>
+          <Campo etiqueta={`Teléfono de esta cuenta en ${nombrePlataforma}`} id="ligar-linea">
+            <SelectorLinea id="ligar-linea" valor={lineaALigar} onCambio={setLineaALigar} plataformaId={origen} />
+          </Campo>
+          {correoALigar.lineaSugerida && lineaALigar === correoALigar.lineaSugerida && (
+            <span className="text-[11px] text-[#5C6066]">Sugerimos el mismo teléfono que usa este correo en otra plataforma.</span>
+          )}
+        </Tarjeta>
       )}
       {nuevaCuenta && origen !== "contacto" && (
         <AltaCuenta plataformaId={origen} plataforma={plataformas.find((p) => p.id === origen)?.nombre ?? ""}
