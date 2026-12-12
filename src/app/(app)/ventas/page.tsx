@@ -9,7 +9,7 @@ import { Aviso, Cargando, Monto, Pantalla, Tarjeta, claseInput } from "@/compone
 import { EditarVenta } from "@/components/EditarVenta";
 import { useRol } from "@/lib/rol";
 
-type Pestaña = "entregar" | "cobrar" | "apartados" | "conseguir" | "todas";
+type Pestaña = "entregar" | "entregadas" | "cobrar" | "apartados" | "conseguir" | "todas";
 
 type CompraOrigen = {
   id: string; folio_interno: string; folio_externo: string | null;
@@ -18,7 +18,7 @@ type CompraOrigen = {
 };
 
 type VentaBoleto = {
-  boleto_id: string; entregado: boolean; activo: boolean; precio_asignado_cent: number;
+  boleto_id: string; entregado: boolean; entregado_en: string | null; activo: boolean; precio_asignado_cent: number;
   boletos: { seccion: string | null; fila: string | null; asiento: string | null; costo_cent: number; compras: CompraOrigen };
 };
 
@@ -35,7 +35,7 @@ type VentaDetalle = {
 const SELECT_VENTA =
   "id, folio_interno, folio_externo, canal, estado, estado_entrega, contacto_id, vence_cobro, comprador_nombre, comprador_correo, comprador_telefono, total_neto_cent, fecha_real, " +
   "contactos(nombre, telefono), plataformas(nombre), funciones(id, fecha_hora, eventos(nombre)), " +
-  "venta_boletos(boleto_id, entregado, activo, precio_asignado_cent, boletos(seccion, fila, asiento, costo_cent, " +
+  "venta_boletos(boleto_id, entregado, entregado_en, activo, precio_asignado_cent, boletos(seccion, fila, asiento, costo_cent, " +
   "compras(id, folio_interno, folio_externo, plataformas(nombre), contactos(nombre), cuentas_plataforma(identificador, correos(email)))))";
 
 const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -56,7 +56,7 @@ function coincideVenta(texto: string, v: VentaDetalle) {
 
 export default function Ventas() {
   const [tab, setTab] = useState<Pestaña>("entregar");
-  const [conteos, setConteos] = useState<Record<Pestaña, number>>({ entregar: 0, cobrar: 0, apartados: 0, conseguir: 0, todas: 0 });
+  const [conteos, setConteos] = useState<Record<Pestaña, number>>({ entregar: 0, entregadas: 0, cobrar: 0, apartados: 0, conseguir: 0, todas: 0 });
   const [version, setVersion] = useState(0);
   const [texto, setTexto] = useState("");
   const recargar = useCallback(() => setVersion((v) => v + 1), []);
@@ -68,19 +68,20 @@ export default function Ventas() {
 
   useEffect(() => {
     (async () => {
-      const [e, c, a, p, t] = await Promise.all([
+      const [e, c, a, p, t, en] = await Promise.all([
         db().from("v_por_entregar").select("venta_id", { count: "exact", head: true }),
         db().from("v_cuentas_por_cobrar").select("venta_id", { count: "exact", head: true }),
         db().from("apartados").select("id", { count: "exact", head: true }).in("estado", ["activo", "en_revision"]),
         db().from("v_por_conseguir").select("compromiso_id", { count: "exact", head: true }),
         db().from("ventas").select("id", { count: "exact", head: true }).in("estado", ["confirmada", "por_conseguir"]),
+        db().from("ventas").select("id", { count: "exact", head: true }).eq("estado", "confirmada").eq("estado_entrega", "entregada"),
       ]);
-      setConteos({ entregar: e.count ?? 0, cobrar: c.count ?? 0, apartados: a.count ?? 0, conseguir: p.count ?? 0, todas: t.count ?? 0 });
+      setConteos({ entregar: e.count ?? 0, entregadas: en.count ?? 0, cobrar: c.count ?? 0, apartados: a.count ?? 0, conseguir: p.count ?? 0, todas: t.count ?? 0 });
     })();
   }, [version]);
 
   const pestañas: { id: Pestaña; texto: string }[] = [
-    { id: "entregar", texto: "Por entregar" }, { id: "cobrar", texto: "Por cobrar" },
+    { id: "entregar", texto: "Por entregar" }, { id: "entregadas", texto: "Entregadas" }, { id: "cobrar", texto: "Por cobrar" },
     { id: "apartados", texto: "Apartados" }, { id: "conseguir", texto: "Por conseguir" }, { id: "todas", texto: "Todas" },
   ];
 
@@ -90,12 +91,13 @@ export default function Ventas() {
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist">
         {pestañas.map((p) => (
           <button key={p.id} role="tab" aria-selected={tab === p.id} onClick={() => setTab(p.id)}
-            className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm ${tab === p.id ? "bg-[#1B1814] font-semibold text-white" : "border border-[#DDD7CB] bg-white"}`}>
+            className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm ${tab === p.id ? "border border-[#B3262B] bg-[#FBECEC] font-semibold text-[#A3232A]" : "border border-[#DDD7CB] bg-white"}`}>
             {p.texto} · {conteos[p.id]}
           </button>
         ))}
       </div>
       {tab === "entregar" && <PorEntregar version={version} recargar={recargar} texto={texto} />}
+      {tab === "entregadas" && <Entregadas version={version} recargar={recargar} texto={texto} />}
       {tab === "cobrar" && <PorCobrar version={version} recargar={recargar} texto={texto} />}
       {tab === "apartados" && <Apartados version={version} recargar={recargar} texto={texto} />}
       {tab === "conseguir" && <PorConseguir version={version} recargar={recargar} texto={texto} />}
@@ -265,18 +267,37 @@ function PorEntregar({ version, recargar, texto }: { version: number; recargar: 
     return cargarVentas(ids);
   }, [version]);
   const [parcial, setParcial] = useState<{ venta: string; ids: Set<string> } | null>(null);
+  // Última entrega marcada, para poder deshacerla de inmediato.
+  const [hecha, setHecha] = useState<{ venta: string; folio: string; ids: string[] } | null>(null);
 
-  async function marcar(ventaId: string, ids?: string[]) {
-    try { await rpc("marcar_entrega", { p_venta_id: ventaId, p_boleto_ids: ids ?? null }); setParcial(null); recargar(); }
+  async function marcar(v: VentaDetalle, ids?: string[]) {
+    const marcados = ids ?? v.venta_boletos.filter((b) => b.activo && !b.entregado).map((b) => b.boleto_id);
+    try {
+      await rpc("marcar_entrega", { p_venta_id: v.id, p_boleto_ids: ids ?? null });
+      setParcial(null); setHecha({ venta: v.id, folio: v.folio_interno, ids: marcados }); recargar();
+    } catch (e) { setError((e as Error).message); }
+  }
+
+  async function deshacer() {
+    if (!hecha) return;
+    try { await rpc("deshacer_entrega", { p_venta_id: hecha.venta, p_boleto_ids: hecha.ids }); setHecha(null); recargar(); }
     catch (e) { setError((e as Error).message); }
   }
 
+  const avisoHecha = hecha && (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-[#EAF3EE] px-3 py-2.5 text-[13px] text-[#084D3A]">
+      <span>{hecha.folio}: {hecha.ids.length} {hecha.ids.length === 1 ? "boleto entregado" : "boletos entregados"}. La ves en Entregadas.</span>
+      <button onClick={deshacer} className="min-h-9 shrink-0 font-semibold text-[#B3262B]">Deshacer</button>
+    </div>
+  );
+
   if (error) return <Aviso tono="error">{error}</Aviso>;
   if (!datos) return <Cargando />;
-  if (datos.length === 0) return <Aviso>No hay ventas pendientes de entrega.</Aviso>;
+  if (datos.length === 0) return <>{avisoHecha}<Aviso>No hay ventas pendientes de entrega.</Aviso></>;
   const lista = datos.filter((v) => coincideVenta(texto, v));
   return (
     <>
+      {avisoHecha}
       <span className="text-xs text-[#6B6559]">Ordenadas por fecha del evento, la más próxima primero. Toca una venta para ver el comprador y desde qué cuenta enviar.</span>
       {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
       {lista.map((v) => {
@@ -301,13 +322,88 @@ function PorEntregar({ version, recargar, texto }: { version: number; recargar: 
               <div className="grid grid-cols-2 gap-2">
                 {parcial?.venta === v.id ? (
                   <>
-                    <button onClick={() => marcar(v.id, [...parcial.ids])} disabled={parcial.ids.size === 0} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-40">Entregar {parcial.ids.size}</button>
+                    <button onClick={() => marcar(v, [...parcial.ids])} disabled={parcial.ids.size === 0} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-40">Entregar {parcial.ids.size}</button>
                     <button onClick={() => setParcial(null)} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Cancelar</button>
                   </>
                 ) : (
                   <>
-                    <button onClick={() => marcar(v.id)} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white">{faltan.length < activos.length ? `Entregar los ${faltan.length} restantes` : "Marcar entregados"}</button>
+                    <button onClick={() => marcar(v)} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white">{faltan.length < activos.length ? `Entregar los ${faltan.length} restantes` : "Marcar entregados"}</button>
                     <button onClick={() => setParcial({ venta: v.id, ids: new Set() })} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Entrega parcial</button>
+                  </>
+                )}
+              </div>
+              {faltan.length < activos.length && parcial?.venta !== v.id && (
+                <button onClick={async () => {
+                  const ya = activos.filter((b) => b.entregado).map((b) => b.boleto_id);
+                  if (!window.confirm(`¿Regresar los ${ya.length} ya entregados de ${v.folio_interno} a "por entregar"?`)) return;
+                  try { await rpc("deshacer_entrega", { p_venta_id: v.id, p_boleto_ids: ya }); recargar(); } catch (e) { setError((e as Error).message); }
+                }} className="min-h-9 self-start text-xs font-semibold text-[#B3262B]">Deshacer lo ya entregado</button>
+              )}
+            </>
+          } />
+        );
+      })}
+    </>
+  );
+}
+
+function Entregadas({ version, recargar, texto }: { version: number; recargar: () => void; texto: string }) {
+  const { datos, error, setError } = useCarga(async () => {
+    const ventas = await consulta(db().from("ventas").select(SELECT_VENTA).eq("estado", "confirmada").eq("estado_entrega", "entregada")
+      .order("fecha_real", { ascending: false }).limit(200)) as unknown as VentaDetalle[];
+    // La entregada más reciente primero.
+    const cuando = (v: VentaDetalle) => v.venta_boletos.reduce((m, b) => (b.entregado_en && b.entregado_en > m ? b.entregado_en : m), "");
+    return ventas.sort((a, b) => cuando(b).localeCompare(cuando(a)) || b.fecha_real.localeCompare(a.fecha_real));
+  }, [version]);
+  const [parcial, setParcial] = useState<{ venta: string; ids: Set<string> } | null>(null);
+
+  async function deshacer(v: VentaDetalle, ids?: string[]) {
+    const n = ids?.length ?? v.venta_boletos.filter((b) => b.activo).length;
+    if (!window.confirm(`¿Regresar ${n} ${n === 1 ? "boleto" : "boletos"} de ${v.folio_interno} a "por entregar"?`)) return;
+    try { await rpc("deshacer_entrega", { p_venta_id: v.id, p_boleto_ids: ids ?? null }); setParcial(null); recargar(); }
+    catch (e) { setError((e as Error).message); }
+  }
+
+  if (error) return <Aviso tono="error">{error}</Aviso>;
+  if (!datos) return <Cargando />;
+  if (datos.length === 0) return <Aviso>Todavía no hay ventas entregadas.</Aviso>;
+  const lista = datos.filter((v) => coincideVenta(texto, v));
+  return (
+    <>
+      <span className="text-xs text-[#6B6559]">La entregada más reciente primero. Si marcaste una por error, regrésala a por entregar.</span>
+      {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
+      {lista.map((v) => {
+        const activos = v.venta_boletos.filter((b) => b.activo);
+        const ultima = activos.reduce((m, b) => (b.entregado_en && b.entregado_en > m ? b.entregado_en : m), "");
+        return (
+          <TarjetaVenta key={v.id} v={v} recargar={recargar} acciones={
+            <>
+              <span className="text-xs text-[#2F6B45]">{ultima ? `Entregada ${fechaHoraCorta(ultima)}` : "Entregada"}</span>
+              {parcial?.venta === v.id && (
+                <div className="flex flex-col gap-1">
+                  {activos.map((b) => (
+                    <label key={b.boleto_id} className="flex min-h-10 items-center gap-2.5 text-sm">
+                      <input type="checkbox" className="h-5 w-5" checked={parcial.ids.has(b.boleto_id)} onChange={() => {
+                        const ids = new Set(parcial.ids); if (ids.has(b.boleto_id)) ids.delete(b.boleto_id); else ids.add(b.boleto_id);
+                        setParcial({ venta: v.id, ids });
+                      }} />
+                      {lugar(b.boletos)}
+                    </label>
+                  ))}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                {parcial?.venta === v.id ? (
+                  <>
+                    <button onClick={() => deshacer(v, [...parcial.ids])} disabled={parcial.ids.size === 0} className="min-h-11 rounded-[10px] border border-[#B3262B] text-sm font-semibold text-[#B3262B] disabled:opacity-40">Regresar {parcial.ids.size}</button>
+                    <button onClick={() => setParcial(null)} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Cancelar</button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => deshacer(v)} className="min-h-11 rounded-[10px] border border-[#B3262B] text-sm font-semibold text-[#B3262B]">Deshacer entrega</button>
+                    {activos.length > 1
+                      ? <button onClick={() => setParcial({ venta: v.id, ids: new Set() })} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Solo algunos</button>
+                      : <span />}
                   </>
                 )}
               </div>

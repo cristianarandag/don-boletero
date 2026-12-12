@@ -862,3 +862,17 @@ describe("Eventos duplicados", () => {
     expect(await valor(db, `select alias from eventos where id = $1`, [a])).toEqual(["BSB"]);
   });
 });
+
+describe("Entregas", () => {
+  test("marcar guarda la fecha y deshacer regresa a por entregar (todo o algunos)", async () => {
+    const c = await compra(db, { funcion_id: funcion, plataforma_id: tm, fecha_real: "2027-01-05", cantidad: 3, costo_total_cent: 30_000 });
+    const b = await boletosDe(db, c);
+    const v = await venta(db, { funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-06",
+      boleto_ids: b.map((x: { id: string }) => x.id), total_neto_cent: 60_000 });
+    expect(await valor(db, `select marcar_entrega($1)`, [v])).toBe("entregada");
+    expect(await valor(db, `select count(*)::int from venta_boletos where venta_id = $1 and entregado_en is not null`, [v])).toBe(3);
+    expect(await valor(db, `select deshacer_entrega($1, array[$2::uuid])`, [v, b[0].id])).toBe("parcial");
+    expect(await valor(db, `select deshacer_entrega($1)`, [v])).toBe("pendiente");
+    expect(await valor(db, `select count(*)::int from v_por_entregar where venta_id = $1`, [v])).toBe(1);
+  });
+});
