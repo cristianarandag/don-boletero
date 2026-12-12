@@ -69,6 +69,7 @@ export default function Mas() {
             { href: "/gastos", titulo: "Gastos", detalle: "Administrativos y otros gastos del negocio" },
             { href: "/tarjetas", titulo: "Tarjetas", detalle: "Cortes, pagos próximos y cuánto debes" },
             { href: "/lineas", titulo: "Líneas", detalle: "Recargas y recordatorios" },
+            { href: "/eventos", titulo: "Eventos", detalle: "Editar nombres, recintos y fechas; juntar duplicados" },
             { href: "/cuentas", titulo: "Cuentas", detalle: "Correos, códigos y boletos en cada cuenta" },
             { href: "/excel", titulo: "Excel", detalle: "Exportar todo e importar compras anteriores" },
             ...(perfil.rol === "administrador" ? [{ href: "/usuarios", titulo: "Usuarios", detalle: "Aprobar accesos y cambiar roles" },

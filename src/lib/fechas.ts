@@ -36,6 +36,14 @@ export function fechaHoraCorta(iso: string): string {
   }).format(new Date(iso));
 }
 
+/** "sáb 14 mar 2027 · 21:00": para distinguir eventos con el mismo nombre. */
+export function fechaEvento(iso: string): string {
+  const d = new Date(iso);
+  const dia = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: ZONA }).format(d).replace(/\./g, "");
+  const hora = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ZONA }).format(d);
+  return `${dia} · ${hora}`;
+}
+
 /** Días entre hoy y una fecha (positivo si es futura). */
 export function diasHasta(iso: string): number {
   const hoy = Date.parse(`${hoyMty()}T00:00:00Z`);

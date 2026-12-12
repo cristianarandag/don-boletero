@@ -2,17 +2,37 @@
 
 import { useEffect, useState } from "react";
 import { consulta, db, rpc, type Funcion } from "@/lib/datos";
-import { fechaHoraCorta } from "@/lib/fechas";
+import Link from "next/link";
+import { fechaEvento, fechaHoraCorta } from "@/lib/fechas";
 import { Aviso, Campo, Chip, claseInput } from "./ui";
 
 type EventoBuscado = { evento_id: string; nombre: string; recinto: string };
 type FuncionFila = { id: string; fecha_hora: string };
+/** Un renglón de la lista: un evento en una fecha (o sin fecha todavía). */
+type Renglon = EventoBuscado & { funcion: FuncionFila | null; pasada: boolean };
+
+/** Expande cada evento en sus fechas: próximas primero (de la más cercana), luego las pasadas. */
+async function conFechas(eventos: EventoBuscado[]): Promise<Renglon[]> {
+  if (!eventos.length) return [];
+  const fs = await consulta(db().from("funciones").select("id, fecha_hora, evento_id")
+    .in("evento_id", eventos.map((e) => e.evento_id)).neq("estado", "cancelada").order("fecha_hora")) as (FuncionFila & { evento_id: string })[];
+  const ahora = Date.now() - 6 * 3_600_000; // el evento de hoy cuenta como próximo
+  const out: Renglon[] = [];
+  for (const e of eventos) {
+    const suyas = fs.filter((f) => f.evento_id === e.evento_id);
+    if (!suyas.length) { out.push({ ...e, funcion: null, pasada: false }); continue; }
+    const prox = suyas.filter((f) => Date.parse(f.fecha_hora) >= ahora);
+    const pasadas = suyas.filter((f) => Date.parse(f.fecha_hora) < ahora).reverse();
+    for (const f of [...prox, ...pasadas]) out.push({ ...e, funcion: { id: f.id, fecha_hora: f.fecha_hora }, pasada: Date.parse(f.fecha_hora) < ahora });
+  }
+  return out;
+}
 
 /** Busca un evento (tolerante a acentos y abreviaturas), elige la función o da de alta uno nuevo sin salir. */
 export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onCambio: (f: Funcion | null) => void }) {
   const [texto, setTexto] = useState("");
-  const [resultados, setResultados] = useState<EventoBuscado[]>([]);
-  const [recientes, setRecientes] = useState<EventoBuscado[]>([]);
+  const [resultados, setResultados] = useState<Renglon[]>([]);
+  const [recientes, setRecientes] = useState<Renglon[]>([]);
   const [evento, setEvento] = useState<(EventoBuscado & { recinto_id: string }) | null>(null);
   const [funciones, setFunciones] = useState<FuncionFila[]>([]);
   const [nuevaFecha, setNuevaFecha] = useState("");
@@ -22,18 +42,28 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
 
   useEffect(() => {
     consulta(db().from("eventos").select("id, nombre, recintos(nombre)").order("actualizado_en", { ascending: false }).limit(6))
-      .then((filas) => setRecientes((filas as unknown as { id: string; nombre: string; recintos: { nombre: string } }[])
+      .then((filas) => conFechas((filas as unknown as { id: string; nombre: string; recintos: { nombre: string } }[])
         .map((f) => ({ evento_id: f.id, nombre: f.nombre, recinto: f.recintos?.nombre ?? "" }))))
+      .then((r) => setRecientes(r.filter((x) => !x.pasada).slice(0, 8)))
       .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (texto.trim().length < 2) { setResultados([]); return; }
     const t = setTimeout(() => {
-      rpc<EventoBuscado[]>("buscar_eventos", { p_texto: texto }).then(setResultados).catch(() => setResultados([]));
+      rpc<EventoBuscado[]>("buscar_eventos", { p_texto: texto }).then(conFechas).then(setResultados).catch(() => setResultados([]));
     }, 200);
     return () => clearTimeout(t);
   }, [texto]);
+
+  async function elegirRenglon(r: Renglon) {
+    if (!r.funcion) return elegirEvento(r);
+    const ev = await consulta(db().from("eventos").select("recinto_id").eq("id", r.evento_id).single()) as unknown as { recinto_id: string };
+    const conRecinto = { evento_id: r.evento_id, nombre: r.nombre, recinto: r.recinto, recinto_id: ev.recinto_id };
+    setEvento(conRecinto);
+    setTexto("");
+    elegirFuncion(r.funcion, conRecinto);
+  }
 
   async function elegirEvento(e: EventoBuscado) {
     setError(null);
@@ -71,7 +101,10 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
           <span className="text-base font-semibold">{valor.evento}</span>
           <span className="text-xs text-[#5C6066]">{valor.recinto} · {fechaHoraCorta(valor.fecha_hora)}</span>
         </span>
-        <button type="button" onClick={() => { onCambio(null); setEvento(null); }} className="min-h-11 text-[13px] font-semibold text-[#0B6B50]">Cambiar</button>
+        <span className="flex shrink-0 flex-col items-end">
+          <button type="button" onClick={() => { onCambio(null); setEvento(null); }} className="min-h-9 text-[13px] font-semibold text-[#0B6B50]">Cambiar</button>
+          <Link href={`/eventos?id=${valor.evento_id}`} className="min-h-7 text-xs text-[#5C6066]">Editar evento</Link>
+        </span>
       </div>
     );
   }
@@ -108,9 +141,15 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
         <div className="flex flex-col overflow-hidden rounded-xl bg-white">
           {texto.trim().length < 2 && <span className="px-3 pt-2 text-[11px] text-[#5C6066]">Recientes</span>}
           {lista.map((e) => (
-            <button key={e.evento_id} type="button" onClick={() => elegirEvento(e)} className="flex min-h-11 flex-col items-start border-b border-[#EEECE6] px-3 py-2 text-left last:border-0">
-              <span className="text-[15px] font-semibold">{e.nombre}</span>
-              <span className="text-xs text-[#5C6066]">{e.recinto}</span>
+            <button key={`${e.evento_id}-${e.funcion?.id ?? "x"}`} type="button" onClick={() => elegirRenglon(e)}
+              className="flex min-h-11 items-center justify-between gap-3 border-b border-[#EEECE6] px-3 py-2 text-left last:border-0">
+              <span className="flex min-w-0 flex-col items-start">
+                <span className="text-[15px] font-semibold">{e.nombre}</span>
+                <span className="truncate text-xs text-[#5C6066]">{e.recinto}</span>
+              </span>
+              <span className={`shrink-0 text-right text-xs font-semibold ${e.funcion ? (e.pasada ? "text-[#8B8F95]" : "text-[#16181B]") : "text-[#8A3E06]"}`}>
+                {e.funcion ? fechaEvento(e.funcion.fecha_hora).split(" · ").map((t, i) => <span key={i} className={i ? "block font-normal text-[#5C6066]" : "block"}>{t}</span>) : "Sin fecha"}
+              </span>
             </button>
           ))}
         </div>

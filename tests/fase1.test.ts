@@ -835,3 +835,30 @@ describe("Fase 3 · auditoría", () => {
     await expect(db.query(`select bitacora()`)).rejects.toThrow(/administrador/);
   });
 });
+
+describe("Eventos duplicados", () => {
+  test("juntar mueve fechas y operaciones, y deja el nombre como alias", async () => {
+    const admin = await valor<string>(db, `insert into auth.users (email) values ('fus@x.com') returning id`);
+    await db.query(`update perfiles set rol = 'administrador', activo = true where usuario_id = $1::uuid`, [admin]);
+    const recinto = await valor<string>(db, `select recinto_id from eventos e join funciones f on f.evento_id = e.id where f.id = $1`, [funcion]);
+    const a = await valor<string>(db, `insert into eventos (nombre, recinto_id) values ('Backstreet Boys', $1) returning id`, [recinto]);
+    const b = await valor<string>(db, `insert into eventos (nombre, recinto_id) values ('BSB', $1) returning id`, [recinto]);
+    const fa1 = await valor<string>(db, `insert into funciones (evento_id, fecha_hora) values ($1, '2027-04-10 03:00Z') returning id`, [a]);
+    const fb1 = await valor<string>(db, `insert into funciones (evento_id, fecha_hora) values ($1, '2027-04-10 03:00Z') returning id`, [b]);
+    const fb2 = await valor<string>(db, `insert into funciones (evento_id, fecha_hora) values ($1, '2027-04-11 03:00Z') returning id`, [b]);
+    await compra(db, { funcion_id: fa1, plataforma_id: tm, fecha_real: "2027-01-05", asientos: ["1", "2"], seccion: "A", costo_total_cent: 100 });
+    const cb = await compra(db, { funcion_id: fb1, plataforma_id: tm, fecha_real: "2027-01-05", asientos: ["3"], seccion: "A", costo_total_cent: 100 });
+
+    await db.query(`select set_config('request.jwt.claim.sub', $1::text, false)`, [admin]);
+    try {
+      expect(await valor(db, `select fusionar_eventos($1::uuid, $2::uuid)`, [b, a])).toBe(2);
+    } finally { await db.query(`select set_config('request.jwt.claim.sub', '', false)`); }
+
+    expect(await valor(db, `select count(*)::int from eventos where id = $1`, [b])).toBe(0);
+    expect(await valor(db, `select count(*)::int from funciones where evento_id = $1`, [a])).toBe(2);
+    expect(await valor(db, `select funcion_id from compras where id = $1`, [cb])).toBe(fa1);
+    expect(await valor(db, `select count(*)::int from boletos where funcion_id = $1`, [fa1])).toBe(3);
+    expect(await valor(db, `select evento_id from funciones where id = $1`, [fb2])).toBe(a);
+    expect(await valor(db, `select alias from eventos where id = $1`, [a])).toEqual(["BSB"]);
+  });
+});
