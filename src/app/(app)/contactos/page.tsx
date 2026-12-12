@@ -45,7 +45,7 @@ export default function Contactos() {
     <Pantalla titulo="Contactos" cerrarA="/mas">
       <div className="flex gap-2">
         <input aria-label="Buscar contacto" placeholder="Busca por nombre o teléfono" className={claseInput} value={texto} onChange={(e) => setTexto(e.target.value)} />
-        <button onClick={nuevo} className="min-h-12 shrink-0 rounded-xl bg-[#16181B] px-3 text-sm font-semibold text-white">+ Nuevo</button>
+        <button onClick={nuevo} className="min-h-12 shrink-0 rounded-xl bg-[#1B1814] px-3 text-sm font-semibold text-white">+ Nuevo</button>
       </div>
       <div className="flex flex-wrap gap-1.5">
         <Chip activo={filtro === "todos"} onClick={() => setFiltro("todos")}>Todos</Chip>
@@ -61,12 +61,12 @@ export default function Contactos() {
           <button onClick={() => setAbierto(abierto === c.id ? null : c.id)} aria-expanded={abierto === c.id} className="flex items-start justify-between gap-2 text-left">
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-[15px] font-semibold">{c.nombre}</span>
-              <span className="text-xs text-[#5C6066]">
+              <span className="text-xs text-[#6B6559]">
                 {[c.es_cliente && "Cliente", c.es_proveedor && "Proveedor", c.telefono].filter(Boolean).join(" · ")}
               </span>
             </span>
-            <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-[#5C6066]">
-              {c.saldo_cent > 0 && <span className="rounded-md bg-[#FFF4E8] px-1.5 py-0.5 font-semibold text-[#8A3E06]">Debe <Monto cent={c.saldo_cent} /></span>}
+            <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-[#6B6559]">
+              {c.saldo_cent > 0 && <span className="rounded-md bg-[#FBF1DE] px-1.5 py-0.5 font-semibold text-[#8A5A0B]">Debe <Monto cent={c.saldo_cent} /></span>}
               <span>{c.ventas} ventas · {c.compras} compras</span>
             </span>
           </button>
@@ -121,7 +121,7 @@ function Ficha({ c, onCambio }: { c: Contacto; onCambio: () => void }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 border-t border-[#EEECE6] pt-2.5">
+    <div className="flex flex-col gap-3 border-t border-[#F0ECE4] pt-2.5">
       {editando ? (
         <div className="flex flex-col gap-2">
           <input aria-label="Nombre" className={claseInput} value={nombre} onChange={(e) => setNombre(e.target.value)} />
@@ -133,17 +133,17 @@ function Ficha({ c, onCambio }: { c: Contacto; onCambio: () => void }) {
             <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={esProveedor} onChange={(e) => setEsProveedor(e.target.checked)} /> Proveedor</label>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setEditando(false)} className="min-h-11 rounded-xl border border-[#DAD8D1] text-sm">Cancelar</button>
-            <button onClick={guardar} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white">Guardar</button>
+            <button onClick={() => setEditando(false)} className="min-h-11 rounded-xl border border-[#DDD7CB] text-sm">Cancelar</button>
+            <button onClick={guardar} className="min-h-11 rounded-xl bg-[#B3262B] text-sm font-semibold text-white">Guardar</button>
           </div>
         </div>
       ) : (
         <div className="flex flex-col gap-1 text-[13px]">
-          {c.telefono && <a href={`tel:${c.telefono}`} className="font-semibold text-[#0B6B50]">Llamar {c.telefono}</a>}
+          {c.telefono && <a href={`tel:${c.telefono}`} className="font-semibold text-[#B3262B]">Llamar {c.telefono}</a>}
           {c.contacto_extra && <span>{c.contacto_extra}</span>}
-          {c.notas && <span className="text-[#5C6066]">{c.notas}</span>}
-          <span className="text-[#5C6066]">Le has vendido <Monto cent={c.ventas_cent} className="font-semibold text-[#16181B]" /> y comprado <Monto cent={c.compras_cent} className="font-semibold text-[#16181B]" />.</span>
-          <button onClick={() => setEditando(true)} className="min-h-9 self-start text-xs font-semibold text-[#0B6B50]">Editar datos</button>
+          {c.notas && <span className="text-[#6B6559]">{c.notas}</span>}
+          <span className="text-[#6B6559]">Le has vendido <Monto cent={c.ventas_cent} className="font-semibold text-[#1B1814]" /> y comprado <Monto cent={c.compras_cent} className="font-semibold text-[#1B1814]" />.</span>
+          <button onClick={() => setEditando(true)} className="min-h-9 self-start text-xs font-semibold text-[#B3262B]">Editar datos</button>
         </div>
       )}
       {error && <Aviso tono="error">{error}</Aviso>}
@@ -156,12 +156,12 @@ function Ficha({ c, onCambio }: { c: Contacto; onCambio: () => void }) {
 function Historial({ titulo, datos }: { titulo: string; datos: Operacion[] | null }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C6066]">{titulo}</span>
-      {!datos && <span className="text-xs text-[#5C6066]">Cargando…</span>}
-      {datos && datos.length === 0 && <span className="text-xs text-[#5C6066]">Ninguna.</span>}
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6559]">{titulo}</span>
+      {!datos && <span className="text-xs text-[#6B6559]">Cargando…</span>}
+      {datos && datos.length === 0 && <span className="text-xs text-[#6B6559]">Ninguna.</span>}
       {datos?.map((o) => (
         <div key={o.id} className="flex items-center justify-between gap-2 text-[13px]">
-          <span className="min-w-0 truncate">{o.evento} <span className="text-[#5C6066]">· {o.folio_interno} · {fechaCorta(`${o.fecha_real}T12:00:00Z`)}{o.detalle ? ` · ${o.detalle}` : ""}</span></span>
+          <span className="min-w-0 truncate">{o.evento} <span className="text-[#6B6559]">· {o.folio_interno} · {fechaCorta(`${o.fecha_real}T12:00:00Z`)}{o.detalle ? ` · ${o.detalle}` : ""}</span></span>
           <Monto cent={o.total} className="shrink-0 font-semibold" />
         </div>
       ))}

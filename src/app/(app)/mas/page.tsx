@@ -52,7 +52,7 @@ export default function Mas() {
       {perfil && (
         <Tarjeta className="flex flex-col gap-0.5">
           <span className="text-[15px] font-semibold">{perfil.nombre}</span>
-          <span className="text-xs text-[#5C6066]">{perfil.email} · {ROLES[perfil.rol] ?? "Sin rol"}</span>
+          <span className="text-xs text-[#6B6559]">{perfil.email} · {ROLES[perfil.rol] ?? "Sin rol"}</span>
         </Tarjeta>
       )}
       {perfil && !perfil.activo && (
@@ -76,9 +76,9 @@ export default function Mas() {
             ...(perfil.rol === "administrador" ? [{ href: "/usuarios", titulo: "Usuarios", detalle: "Aprobar accesos y cambiar roles" },
               { href: "/auditoria", titulo: "Auditoría", detalle: "Quién cambió qué y cuándo" }] : []),
           ].map((l) => (
-            <Link key={l.href} href={l.href} className="flex items-center justify-between gap-2 border-b border-[#EEECE6] py-3 last:border-0">
-              <span className="flex flex-col gap-0.5"><span className="text-[15px] font-semibold">{l.titulo}</span><span className="text-xs text-[#5C6066]">{l.detalle}</span></span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5C6066" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            <Link key={l.href} href={l.href} className="flex items-center justify-between gap-2 border-b border-[#F0ECE4] py-3 last:border-0">
+              <span className="flex flex-col gap-0.5"><span className="text-[15px] font-semibold">{l.titulo}</span><span className="text-xs text-[#6B6559]">{l.detalle}</span></span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B6559" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
             </Link>
           ))}
         </Tarjeta>
@@ -86,12 +86,12 @@ export default function Mas() {
       {perfil?.activo && (
         <Tarjeta className="flex flex-col gap-2">
           <span className="text-sm font-semibold">Respaldo de tus datos</span>
-          <span className="text-[13px] leading-relaxed text-[#5C6066]">
+          <span className="text-[13px] leading-relaxed text-[#6B6559]">
             Descarga un archivo con todas tus compras, ventas, boletos, pagos y catálogos. Hazlo al menos una vez por semana y guárdalo fuera del teléfono.
             {dias === null ? " Todavía no has descargado ninguno en este dispositivo." : dias === 0 ? " Último respaldo: hoy." : ` Último respaldo: hace ${dias} ${dias === 1 ? "día" : "días"}.`}
           </span>
           {respaldo.texto && <Aviso tono={respaldo.estado === "error" ? "error" : respaldo.estado === "hecho" ? "bien" : "neutro"}>{respaldo.texto}</Aviso>}
-          <button onClick={respaldar} disabled={respaldo.estado === "bajando"} className="min-h-12 rounded-xl bg-[#16181B] text-[15px] font-semibold text-white disabled:opacity-50">
+          <button onClick={respaldar} disabled={respaldo.estado === "bajando"} className="min-h-12 rounded-xl bg-[#1B1814] text-[15px] font-semibold text-white disabled:opacity-50">
             {respaldo.estado === "bajando" ? "Descargando…" : "Descargar respaldo"}
           </button>
         </Tarjeta>
@@ -99,11 +99,11 @@ export default function Mas() {
       {perfil?.activo && <TarjetaAvisos rol={perfil.rol} />}
       <Tarjeta className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">Instalar en el iPhone</span>
-        <span className="text-[13px] leading-relaxed text-[#5C6066]">
+        <span className="text-[13px] leading-relaxed text-[#6B6559]">
           Abre esta página en Safari, toca el botón Compartir y elige “Agregar a pantalla de inicio”.
         </span>
       </Tarjeta>
-      <button onClick={salir} className="min-h-12 rounded-2xl border border-[#DAD8D1] bg-white text-[15px] font-semibold text-[#8A1C1C]">Cerrar sesión</button>
+      <button onClick={salir} className="min-h-12 rounded-2xl border border-[#DDD7CB] bg-white text-[15px] font-semibold text-[#8A1C1C]">Cerrar sesión</button>
     </Pantalla>
   );
 }

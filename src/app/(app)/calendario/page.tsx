@@ -16,9 +16,9 @@ const TIPOS: Record<Tipo, { texto: string; color: string }> = {
   compra: { texto: "Compra", color: "#257de0" },
   venta: { texto: "Venta", color: "#00b894" },
   cobro: { texto: "Cobro", color: "#f2a600" },
-  recarga: { texto: "Recarga", color: "#5C6066" },
+  recarga: { texto: "Recarga", color: "#6B6559" },
   tarjeta: { texto: "Pago de tarjeta", color: "#f47230" },
-  apartado: { texto: "Apartado vencido", color: "#C2570C" },
+  apartado: { texto: "Apartado vencido", color: "#E3A73B" },
 };
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -122,7 +122,7 @@ export default function Calendario() {
       {error && <Aviso tono="error">{error}</Aviso>}
       <Tarjeta className="p-2">
         <div className="grid grid-cols-7 gap-1 text-center">
-          {DIAS.map((d, i) => <span key={i} className="py-1 text-[11px] font-semibold text-[#5C6066]">{d}</span>)}
+          {DIAS.map((d, i) => <span key={i} className="py-1 text-[11px] font-semibold text-[#6B6559]">{d}</span>)}
           {celdas.map((f, i) => {
             if (!f) return <span key={`v${i}`} />;
             const its = porDia.get(f) ?? [];
@@ -130,7 +130,7 @@ export default function Calendario() {
             const sel = f === dia;
             return (
               <button key={f} onClick={() => setDia(f)} aria-pressed={sel} aria-label={`${Number(f.slice(8))}, ${its.length} movimientos`}
-                className={`flex min-h-12 flex-col items-center gap-1 rounded-lg py-1 ${sel ? "bg-[#16181B] text-white" : f === hoy ? "bg-[#E6F4EE]" : ""}`}>
+                className={`flex min-h-12 flex-col items-center gap-1 rounded-lg py-1 ${sel ? "bg-[#1B1814] text-white" : f === hoy ? "bg-[#EAF3EE]" : ""}`}>
                 <span className="text-[13px] font-semibold">{Number(f.slice(8))}</span>
                 <span className="flex flex-wrap justify-center gap-0.5">
                   {tipos.slice(0, 4).map((tp) => <span key={tp} className="h-1.5 w-1.5 rounded-full" style={{ background: TIPOS[tp].color }} />)}
@@ -142,7 +142,7 @@ export default function Calendario() {
       </Tarjeta>
       <div className="flex flex-wrap gap-x-3 gap-y-1">
         {(Object.keys(TIPOS) as Tipo[]).map((tp) => (
-          <span key={tp} className="flex items-center gap-1 text-[11px] text-[#5C6066]"><span className="h-2 w-2 rounded-full" style={{ background: TIPOS[tp].color }} />{TIPOS[tp].texto}</span>
+          <span key={tp} className="flex items-center gap-1 text-[11px] text-[#6B6559]"><span className="h-2 w-2 rounded-full" style={{ background: TIPOS[tp].color }} />{TIPOS[tp].texto}</span>
         ))}
       </div>
 
@@ -153,26 +153,26 @@ export default function Calendario() {
             {new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${dia}T00:00:00Z`))}
           </h2>
           {resDia && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F4F3EF] p-2.5 text-xs text-[#5C6066]">
-              <span className="flex flex-col">Resultado del día<Monto cent={resDia.dia} className="text-sm font-bold text-[#16181B]" /></span>
-              <span className="flex flex-col">Promedio diario acumulado<Monto cent={Math.round(resDia.promedio)} className="text-sm font-bold text-[#16181B]" /></span>
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F7F5F0] p-2.5 text-xs text-[#6B6559]">
+              <span className="flex flex-col">Resultado del día<Monto cent={resDia.dia} className="text-sm font-bold text-[#1B1814]" /></span>
+              <span className="flex flex-col">Promedio diario acumulado<Monto cent={Math.round(resDia.promedio)} className="text-sm font-bold text-[#1B1814]" /></span>
             </div>
           )}
-          {delDia.length === 0 && <span className="text-sm text-[#5C6066]">Sin movimientos este día.</span>}
+          {delDia.length === 0 && <span className="text-sm text-[#6B6559]">Sin movimientos este día.</span>}
           {delDia.map((x, i) => (
-            <Link key={i} href={x.href ?? "#"} className="flex items-center gap-2.5 border-t border-[#EEECE6] pt-2">
+            <Link key={i} href={x.href ?? "#"} className="flex items-center gap-2.5 border-t border-[#F0ECE4] pt-2">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TIPOS[x.tipo].color }} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-semibold">{x.titulo}</span>
-                <span className="truncate text-xs text-[#5C6066]">{TIPOS[x.tipo].texto}{x.detalle ? ` · ${x.detalle}` : ""}</span>
+                <span className="truncate text-xs text-[#6B6559]">{TIPOS[x.tipo].texto}{x.detalle ? ` · ${x.detalle}` : ""}</span>
               </span>
               {x.monto != null && <Monto cent={x.monto} className="shrink-0 text-sm font-semibold" />}
             </Link>
           ))}
-          <span className="text-[11px] text-[#5C6066]">Compras y ventas aparecen en su fecha real; el resultado y el promedio usan la fecha estadística.</span>
+          <span className="text-[11px] text-[#6B6559]">Compras y ventas aparecen en su fecha real; el resultado y el promedio usan la fecha estadística.</span>
         </Tarjeta>
       )}
-      {items && <span className="text-xs text-[#5C6066]">Total del mes: {items.filter((i) => i.tipo === "compra").length} compras ({formatoMXN(items.filter((i) => i.tipo === "compra").reduce((s, i) => s + (i.monto ?? 0), 0))}) · {items.filter((i) => i.tipo === "venta").length} ventas ({formatoMXN(items.filter((i) => i.tipo === "venta").reduce((s, i) => s + (i.monto ?? 0), 0))})</span>}
+      {items && <span className="text-xs text-[#6B6559]">Total del mes: {items.filter((i) => i.tipo === "compra").length} compras ({formatoMXN(items.filter((i) => i.tipo === "compra").reduce((s, i) => s + (i.monto ?? 0), 0))}) · {items.filter((i) => i.tipo === "venta").length} ventas ({formatoMXN(items.filter((i) => i.tipo === "venta").reduce((s, i) => s + (i.monto ?? 0), 0))})</span>}
     </Pantalla>
   );
 }

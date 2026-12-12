@@ -13,7 +13,7 @@ export function Pantalla({ titulo, children, cerrarA }: { titulo: string; childr
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </Link>
         )}
-        <h1 className={`text-[22px] font-bold tracking-tight ${cerrarA ? "flex-1 text-center pr-11" : ""}`}>{titulo}</h1>
+        <h1 className={`text-[22px] font-bold tracking-[-0.02em] ${cerrarA ? "flex-1 text-center pr-11" : ""}`}>{titulo}</h1>
       </header>
       <div className="flex flex-col gap-3.5 px-4">{children}</div>
     </main>
@@ -21,12 +21,12 @@ export function Pantalla({ titulo, children, cerrarA }: { titulo: string; childr
 }
 
 export function Tarjeta({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl bg-white p-3.5 ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl border border-[#E7E2D8] bg-white p-3.5 ${className}`}>{children}</div>;
 }
 
 export function Etiqueta({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <label htmlFor={htmlFor} className="text-xs font-semibold text-[#5C6066]">
+    <label htmlFor={htmlFor} className="text-xs font-semibold text-[#6B6559]">
       {children}
     </label>
   );
@@ -37,19 +37,19 @@ export function Campo({ etiqueta, id, children, ayuda }: { etiqueta: string; id?
     <div className="flex flex-col gap-1.5">
       <Etiqueta htmlFor={id}>{etiqueta}</Etiqueta>
       {children}
-      {ayuda && <span className="text-xs text-[#5C6066]">{ayuda}</span>}
+      {ayuda && <span className="text-xs text-[#6B6559]">{ayuda}</span>}
     </div>
   );
 }
 
 export const claseInput =
-  "min-h-12 w-full rounded-xl border border-[#DAD8D1] bg-white px-3 text-base text-[#16181B] outline-none focus:border-[#0B6B50] focus:border-2";
+  "min-h-12 w-full rounded-xl border border-[#DDD7CB] bg-white px-3 text-base text-[#1B1814] outline-none focus:border-[#B3262B] focus:ring-2 focus:ring-[#B3262B]/15";
 
 export function Segmentado<T extends string>({
   opciones, valor, onCambio, etiquetaAccesible,
 }: { opciones: { valor: T; texto: string }[]; valor: T; onCambio: (v: T) => void; etiquetaAccesible: string }) {
   return (
-    <div role="radiogroup" aria-label={etiquetaAccesible} className="grid rounded-xl bg-[#E7E5DF] p-[3px]" style={{ gridTemplateColumns: `repeat(${opciones.length}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={etiquetaAccesible} className="grid rounded-xl bg-[#EDE8DE] p-[3px]" style={{ gridTemplateColumns: `repeat(${opciones.length}, minmax(0, 1fr))` }}>
       {opciones.map((o) => (
         <button
           key={o.valor}
@@ -57,7 +57,7 @@ export function Segmentado<T extends string>({
           role="radio"
           aria-checked={valor === o.valor}
           onClick={() => onCambio(o.valor)}
-          className={`min-h-10 rounded-[9px] px-2 text-sm ${valor === o.valor ? "bg-white font-semibold text-[#16181B]" : "text-[#5C6066]"}`}
+          className={`min-h-10 rounded-[9px] px-2 text-sm ${valor === o.valor ? "bg-white font-semibold text-[#1B1814]" : "text-[#6B6559]"}`}
         >
           {o.texto}
         </button>
@@ -72,7 +72,7 @@ export function Chip({ activo, onClick, children }: { activo?: boolean; onClick:
       type="button"
       onClick={onClick}
       aria-pressed={!!activo}
-      className={`min-h-9 rounded-full px-3 text-[13px] ${activo ? "bg-[#16181B] font-semibold text-white" : "border border-[#DAD8D1] bg-white text-[#16181B]"}`}
+      className={`min-h-9 rounded-full px-3 text-[13px] ${activo ? "border border-[#B3262B] bg-[#FBECEC] font-semibold text-[#A3232A]" : "border border-[#DDD7CB] bg-white text-[#1B1814]"}`}
     >
       {children}
     </button>
@@ -85,7 +85,7 @@ export function BotonPrincipal({ children, disabled, onClick, type = "button" }:
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className="min-h-[54px] w-full rounded-2xl bg-[#0B6B50] text-base font-bold text-white disabled:opacity-50"
+      className="min-h-[52px] w-full rounded-2xl bg-[#B3262B] text-base font-semibold text-white active:bg-[#9A1F24] disabled:opacity-50"
     >
       {children}
     </button>
@@ -94,16 +94,16 @@ export function BotonPrincipal({ children, disabled, onClick, type = "button" }:
 
 export function Aviso({ tono = "neutro", children }: { tono?: "neutro" | "alerta" | "bien" | "error"; children: ReactNode }) {
   const estilos = {
-    neutro: "bg-[#EEECE6] text-[#3D4045]",
-    alerta: "bg-[#FFF4E8] text-[#8A3E06]",
-    bien: "bg-[#E6F4EE] text-[#084D3A]",
+    neutro: "bg-[#F0ECE4] text-[#3D4045]",
+    alerta: "bg-[#FBF1DE] text-[#8A5A0B]",
+    bien: "bg-[#EAF3EE] text-[#084D3A]",
     error: "bg-[#FDECEC] text-[#8A1C1C]",
   }[tono];
   return <div role={tono === "error" ? "alert" : undefined} className={`rounded-xl px-3 py-2.5 text-[13px] leading-snug ${estilos}`}>{children}</div>;
 }
 
 export function Cargando() {
-  return <p className="py-8 text-center text-sm text-[#5C6066]">Cargando…</p>;
+  return <p className="py-8 text-center text-sm text-[#6B6559]">Cargando…</p>;
 }
 
 const pestañas = [
@@ -118,14 +118,14 @@ export function BarraNavegacion() {
   const item = (p: (typeof pestañas)[number]) => {
     const activa = p.href === "/" ? ruta === "/" : ruta.startsWith(p.href);
     return (
-      <Link key={p.href} href={p.href} className={`flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] ${activa ? "font-semibold text-[#16181B]" : "text-[#5C6066]"}`}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p.icono}</svg>
+      <Link key={p.href} href={p.href} className={`flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] ${activa ? "font-semibold text-[#B3262B]" : "text-[#6B6559]"}`}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p.icono}</svg>
         {p.texto}
       </Link>
     );
   };
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-[#DAD8D1] bg-white pb-[max(env(safe-area-inset-bottom),12px)] pt-2">
+    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-[#DDD7CB] bg-white pb-[max(env(safe-area-inset-bottom),12px)] pt-2">
       <div className="mx-auto grid max-w-md grid-cols-5 items-center">
         {item(pestañas[0])}
         {item(pestañas[1])}
@@ -155,15 +155,15 @@ function MenuCaptura() {
   return (
     <div ref={caja} className="relative justify-self-center">
       <button type="button" aria-label="Captura rápida" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}
-        className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#0B6B50]">
+        className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#B3262B]">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"
           className={`transition-transform ${abierto ? "rotate-45" : ""}`}><path d="M12 5v14M5 12h14" /></svg>
       </button>
       {abierto && (
         <div className="absolute bottom-16 left-1/2 flex w-56 -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
           <Link href="/compra" onClick={cerrar} className="px-4 py-3.5 text-[15px] font-semibold">Nueva compra</Link>
-          <Link href="/venta" onClick={cerrar} className="border-t border-[#EEECE6] px-4 py-3.5 text-[15px] font-semibold">Nueva venta</Link>
-          <Link href="/venta?por_conseguir=1" onClick={cerrar} className="border-t border-[#EEECE6] px-4 py-3.5 text-[15px]">Vender sin boletos</Link>
+          <Link href="/venta" onClick={cerrar} className="border-t border-[#F0ECE4] px-4 py-3.5 text-[15px] font-semibold">Nueva venta</Link>
+          <Link href="/venta?por_conseguir=1" onClick={cerrar} className="border-t border-[#F0ECE4] px-4 py-3.5 text-[15px]">Vender sin boletos</Link>
         </div>
       )}
     </div>

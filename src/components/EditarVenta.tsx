@@ -96,7 +96,7 @@ export function EditarVenta({ v, onListo, onCancelar }: { v: VentaEditable; onLi
   const zonasDisp = disponibles ? [...new Set(disponibles.map(zona))] : [];
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl bg-[#F4F3EF] p-2.5">
+    <div className="flex flex-col gap-2.5 rounded-xl bg-[#F7F5F0] p-2.5">
       <span className="text-[13px] font-semibold">Corregir venta {v.folio_interno}</span>
 
       <div className="grid grid-cols-2 gap-2">
@@ -113,7 +113,7 @@ export function EditarVenta({ v, onListo, onCancelar }: { v: VentaEditable; onLi
 
       {v.canal === "plataforma" ? (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#5C6066]">Comprador</span>
+          <span className="text-xs font-semibold text-[#6B6559]">Comprador</span>
           <input aria-label="Nombre del comprador" placeholder="Nombre" className={claseInput} value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <CampoCorreo aria-label="Correo del comprador" placeholder="Correo" valor={correo} onCambio={setCorreo} />
           <input aria-label="Teléfono del comprador" placeholder="Teléfono" type="tel" inputMode="tel" className={claseInput} value={telefono} onChange={(e) => setTelefono(e.target.value)} />
@@ -132,31 +132,31 @@ export function EditarVenta({ v, onListo, onCancelar }: { v: VentaEditable; onLi
       )}
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-[#5C6066]">Boletos de esta venta · toca para quitar</span>
+        <span className="text-xs font-semibold text-[#6B6559]">Boletos de esta venta · toca para quitar</span>
         {zonasActuales.map((z) => (
           <div key={z} className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-xs text-[#5C6066]">{z}</span>
+            <span className="mr-1 text-xs text-[#6B6559]">{z}</span>
             {v.boletos.filter((b) => zona(b) === z).sort(porAsiento).map((b) => (
               <button key={b.boleto_id} type="button" onClick={() => alternar(quitar, setQuitar, b.boleto_id)} aria-pressed={quitar.has(b.boleto_id)}
                 aria-label={`Asiento ${b.asiento ?? ""}${quitar.has(b.boleto_id) ? ", se quita" : ""}`}
-                className={`min-h-9 min-w-9 rounded-lg px-2 text-[13px] font-semibold ${quitar.has(b.boleto_id) ? "bg-[#FDECEC] text-[#8A1C1C] line-through" : "bg-[#0B6B50] text-white"}`}>
+                className={`min-h-9 min-w-9 rounded-lg px-2 text-[13px] font-semibold ${quitar.has(b.boleto_id) ? "bg-[#FDECEC] text-[#8A1C1C] line-through" : "bg-[#B3262B] text-white"}`}>
                 {b.asiento ?? "·"}
               </button>
             ))}
           </div>
         ))}
         {disponibles === null ? (
-          <button type="button" onClick={verDisponibles} className="min-h-9 self-start text-xs font-semibold text-[#0B6B50]">+ Agregar o cambiar por otros boletos</button>
+          <button type="button" onClick={verDisponibles} className="min-h-9 self-start text-xs font-semibold text-[#B3262B]">+ Agregar o cambiar por otros boletos</button>
         ) : (
           <>
-            <span className="mt-1 text-xs font-semibold text-[#5C6066]">Disponibles · toca para agregar</span>
-            {disponibles.length === 0 && <span className="text-xs text-[#5C6066]">No hay boletos disponibles en esta función.</span>}
+            <span className="mt-1 text-xs font-semibold text-[#6B6559]">Disponibles · toca para agregar</span>
+            {disponibles.length === 0 && <span className="text-xs text-[#6B6559]">No hay boletos disponibles en esta función.</span>}
             {zonasDisp.map((z) => (
               <div key={z} className="flex flex-wrap items-center gap-1">
-                <span className="mr-1 text-xs text-[#5C6066]">{z}</span>
+                <span className="mr-1 text-xs text-[#6B6559]">{z}</span>
                 {disponibles.filter((b) => zona(b) === z).sort(porAsiento).map((b) => (
                   <button key={b.id} type="button" onClick={() => alternar(agregar, setAgregar, b.id)} aria-pressed={agregar.has(b.id)}
-                    className={`min-h-9 min-w-9 rounded-lg px-2 text-[13px] font-semibold ${agregar.has(b.id) ? "bg-[#0B6B50] text-white" : b.estado === "apartado" ? "border border-dashed border-[#C2570C] bg-[#FFF4E8] text-[#8A3E06]" : "border border-[#DAD8D1] bg-white"}`}>
+                    className={`min-h-9 min-w-9 rounded-lg px-2 text-[13px] font-semibold ${agregar.has(b.id) ? "bg-[#B3262B] text-white" : b.estado === "apartado" ? "border border-dashed border-[#E3A73B] bg-[#FBF1DE] text-[#8A5A0B]" : "border border-[#DDD7CB] bg-white"}`}>
                     {b.asiento ?? "·"}
                   </button>
                 ))}
@@ -174,8 +174,8 @@ export function EditarVenta({ v, onListo, onCancelar }: { v: VentaEditable; onLi
 
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white text-sm">Cancelar</button>
-        <button type="button" onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-50">Guardar cambios</button>
+        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DDD7CB] bg-white text-sm">Cancelar</button>
+        <button type="button" onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-50">Guardar cambios</button>
       </div>
       <button type="button" onClick={anular} className="min-h-10 text-[13px] font-semibold text-[#8A1C1C]">Anular esta venta</button>
     </div>

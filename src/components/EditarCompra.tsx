@@ -83,7 +83,7 @@ export function EditarCompra({ compraId, onListo, onCancelar }: { compraId: stri
   if (!c) return error ? <Aviso tono="error">{error}</Aviso> : null;
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl bg-[#F4F3EF] p-2.5">
+    <div className="flex flex-col gap-2.5 rounded-xl bg-[#F7F5F0] p-2.5">
       <span className="text-[13px] font-semibold">Corregir compra {c.folio_interno}</span>
       <Campo etiqueta="Orden / folio externo" id={`f-${compraId}`}>
         <input id={`f-${compraId}`} className={claseInput} value={folio} onChange={(e) => setFolio(e.target.value)} placeholder="Ej. 40-45406/MXC" autoCapitalize="characters" />
@@ -118,11 +118,11 @@ export function EditarCompra({ compraId, onListo, onCancelar }: { compraId: stri
       <Campo etiqueta="Notas" id={`n-${compraId}`}>
         <input id={`n-${compraId}`} className={claseInput} value={notas} onChange={(e) => setNotas(e.target.value)} />
       </Campo>
-      <span className="text-[11px] text-[#5C6066]">Sección, fila y asientos no se editan aquí: si están mal, anula la compra y vuelve a capturarla.</span>
+      <span className="text-[11px] text-[#6B6559]">Sección, fila y asientos no se editan aquí: si están mal, anula la compra y vuelve a capturarla.</span>
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white text-sm">Cancelar</button>
-        <button type="button" onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-50">Guardar cambios</button>
+        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DDD7CB] bg-white text-sm">Cancelar</button>
+        <button type="button" onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-50">Guardar cambios</button>
       </div>
       <button type="button" onClick={anular} className="min-h-10 text-[13px] font-semibold text-[#8A1C1C]">Anular esta compra</button>
     </div>

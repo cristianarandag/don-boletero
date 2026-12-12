@@ -37,8 +37,8 @@ export function CampoCorreo({ valor, onCambio, onElegir, className, ...resto }: 
               // onMouseDown evita que el campo pierda el foco antes de elegir
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => { onCambio(s); onElegir?.(s); ref.current?.blur(); }}
-              className="min-h-9 rounded-full bg-[#EEECE6] px-3 text-[13px] text-[#16181B]">
-              <span className="text-[#5C6066]">@</span>{s.split("@")[1]}
+              className="min-h-9 rounded-full bg-[#F0ECE4] px-3 text-[13px] text-[#1B1814]">
+              <span className="text-[#6B6559]">@</span>{s.split("@")[1]}
             </button>
           ))}
         </div>

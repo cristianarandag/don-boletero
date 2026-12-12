@@ -213,7 +213,7 @@ function VentaContenido() {
       <Pantalla titulo="Listo" cerrarA="/">
         <Aviso tono="bien">{hecho}</Aviso>
         <BotonPrincipal onClick={() => { setHecho(null); setPrecio(""); setAbono(""); setFolio(""); setCompradorNombre(""); setCompradorDato(""); setApartarMin(null); cargarBoletos(funcion); }}>Otra venta del mismo evento</BotonPrincipal>
-        <Link href="/ventas" className="flex min-h-12 items-center justify-center text-[15px] font-semibold text-[#0B6B50]">Ir a ventas</Link>
+        <Link href="/ventas" className="flex min-h-12 items-center justify-center text-[15px] font-semibold text-[#B3262B]">Ir a ventas</Link>
       </Pantalla>
     );
   }
@@ -227,8 +227,8 @@ function VentaContenido() {
       {!sinBoletos && funcion && (
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
-            <span className="text-xs font-semibold text-[#5C6066]">Boletos disponibles</span>
-            <span className="text-xs font-semibold text-[#0B6B50]">{seleccion.length} de {boletos.filter((b) => b.estado === "disponible").length}</span>
+            <span className="text-xs font-semibold text-[#6B6559]">Boletos disponibles</span>
+            <span className="text-xs font-semibold text-[#B3262B]">{seleccion.length} de {boletos.filter((b) => b.estado === "disponible").length}</span>
           </div>
           {grupos.length === 0 && <Aviso>No hay boletos disponibles en esta función.</Aviso>}
           {grupos.length > 0 && (
@@ -238,13 +238,13 @@ function VentaContenido() {
                 const marcados = g.disponibles.filter((b) => elegidos.has(b.id)).length;
                 const costos = g.disponibles.map((b) => b.costo_cent);
                 return (
-                  <div key={g.clave} className="flex flex-col gap-1.5 border-b border-[#EEECE6] pb-3 last:border-0 last:pb-0">
+                  <div key={g.clave} className="flex flex-col gap-1.5 border-b border-[#F0ECE4] pb-3 last:border-0 last:pb-0">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-[13px] font-semibold">{etiquetaGrupo(g)}
-                        <span className="font-normal text-[#5C6066]"> · {g.disponibles.length} disp.{costos.length ? ` · ${formatoMXN(Math.min(...costos))} c/u` : ""}</span>
+                        <span className="font-normal text-[#6B6559]"> · {g.disponibles.length} disp.{costos.length ? ` · ${formatoMXN(Math.min(...costos))} c/u` : ""}</span>
                       </span>
                       {g.disponibles.length > 1 && (
-                        <button type="button" onClick={() => todosDeZona(g, marcados < g.disponibles.length)} className="min-h-8 shrink-0 text-xs font-semibold text-[#0B6B50]">
+                        <button type="button" onClick={() => todosDeZona(g, marcados < g.disponibles.length)} className="min-h-8 shrink-0 text-xs font-semibold text-[#B3262B]">
                           {marcados < g.disponibles.length ? "Todos" : "Ninguno"}
                         </button>
                       )}
@@ -255,7 +255,7 @@ function VentaContenido() {
                         return (
                           <button key={b.id} type="button" onClick={() => alternar(b)} aria-pressed={sel}
                             aria-label={`Asiento ${b.asiento ?? "sin número"}${b.estado === "apartado" ? ", apartado" : ""}`}
-                            className={`min-h-11 rounded-[10px] text-[15px] font-semibold ${sel ? "bg-[#0B6B50] text-white" : b.estado === "apartado" ? "border border-dashed border-[#C2570C] bg-[#FFF4E8] text-[#8A3E06]" : "border border-[#DAD8D1] bg-white"}`}>
+                            className={`min-h-11 rounded-[10px] text-[15px] font-semibold ${sel ? "bg-[#B3262B] text-white" : b.estado === "apartado" ? "border border-dashed border-[#E3A73B] bg-[#FBF1DE] text-[#8A5A0B]" : "border border-[#DDD7CB] bg-white"}`}>
                             {b.asiento ?? "·"}
                           </button>
                         );
@@ -264,11 +264,11 @@ function VentaContenido() {
                   </div>
                 );
               })}
-              <span className="text-[11px] text-[#5C6066]">Toca los asientos que vendiste. Naranja = apartado: si lo eliges, la venta confirma ese apartado.</span>
+              <span className="text-[11px] text-[#6B6559]">Toca los asientos que vendiste. Naranja = apartado: si lo eliges, la venta confirma ese apartado.</span>
             </Tarjeta>
           )}
           {seleccion.length > 0 && (
-            <div className="flex flex-col gap-1.5 rounded-xl bg-[#E6F4EE] p-3 text-[#084D3A]">
+            <div className="flex flex-col gap-1.5 rounded-xl bg-[#EAF3EE] p-3 text-[#084D3A]">
               <span className="text-xs">Se venderán estos {seleccion.length} boletos</span>
               <span className="text-[15px] font-bold">{describirSeleccion(seleccion)}</span>
               <span className="text-xs">Transferir desde: {[...new Set(seleccion.map((b) => b.correo ?? b.proveedor ?? "cuenta sin registrar"))].join(", ")}</span>
@@ -296,7 +296,7 @@ function VentaContenido() {
               <option value="">Elige al cliente…</option>
               {contactos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
-            <button type="button" onClick={nuevoContacto} className="min-h-12 shrink-0 rounded-xl border border-[#DAD8D1] bg-white px-3 text-sm">+ Nuevo</button>
+            <button type="button" onClick={nuevoContacto} className="min-h-12 shrink-0 rounded-xl border border-[#DDD7CB] bg-white px-3 text-sm">+ Nuevo</button>
           </div>
         ) : (
           <>
@@ -321,15 +321,15 @@ function VentaContenido() {
           <Campo etiqueta="Orden de venta" id="orden-venta">
             <input id="orden-venta" placeholder="Número de orden de la plataforma" className={claseInput} value={folio} onChange={(e) => setFolio(e.target.value)} autoCapitalize="characters" />
           </Campo>
-          <div className="flex flex-col gap-2 rounded-xl bg-[#F4F3EF] p-2.5">
-            <span className="text-xs font-semibold text-[#16181B]">Comprador</span>
+          <div className="flex flex-col gap-2 rounded-xl bg-[#F7F5F0] p-2.5">
+            <span className="text-xs font-semibold text-[#1B1814]">Comprador</span>
             <input aria-label="Nombre del comprador" placeholder="Nombre del comprador" className={claseInput} value={compradorNombre} onChange={(e) => setCompradorNombre(e.target.value)} autoComplete="off" />
             {usarTelefono ? (
               <input aria-label="Teléfono del comprador" placeholder="Teléfono del comprador" type="tel" inputMode="tel" className={claseInput} value={compradorDato} onChange={(e) => setCompradorDato(e.target.value)} autoComplete="off" />
             ) : (
               <CampoCorreo aria-label="Correo del comprador" placeholder="Correo del comprador" valor={compradorDato} onCambio={setCompradorDato} />
             )}
-            <button type="button" onClick={() => { setUsarTelefono(!usarTelefono); setCompradorDato(""); }} className="min-h-8 self-start text-xs font-semibold text-[#0B6B50]">
+            <button type="button" onClick={() => { setUsarTelefono(!usarTelefono); setCompradorDato(""); }} className="min-h-8 self-start text-xs font-semibold text-[#B3262B]">
               {usarTelefono ? "Usar correo en lugar de teléfono" : "Usar teléfono en lugar de correo"}
             </button>
           </div>
@@ -339,12 +339,12 @@ function VentaContenido() {
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <label htmlFor="precio" className="text-xs font-semibold text-[#5C6066]">{canal === "plataforma" ? "Ingreso neto esperado" : "Precio"}</label>
+          <label htmlFor="precio" className="text-xs font-semibold text-[#6B6559]">{canal === "plataforma" ? "Ingreso neto esperado" : "Precio"}</label>
           <div className="w-44"><Segmentado etiquetaAccesible="Tipo de precio" opciones={[{ valor: "total", texto: "Total" }, { valor: "unitario", texto: "Por boleto" }]} valor={modoPrecio} onCambio={setModoPrecio} /></div>
         </div>
         <input id="precio" inputMode="decimal" placeholder="$0.00" className={`${claseInput} num text-xl font-bold`} value={precio} onChange={(e) => setPrecio(e.target.value)} />
         {!sinBoletos && seleccion.length > 0 && totalCent != null && (
-          <div className={`flex justify-between rounded-xl px-3 py-2.5 text-[13px] ${perdida ? "bg-[#FDECEC] text-[#8A1C1C]" : "bg-[#E6F4EE] text-[#084D3A]"}`}>
+          <div className={`flex justify-between rounded-xl px-3 py-2.5 text-[13px] ${perdida ? "bg-[#FDECEC] text-[#8A1C1C]" : "bg-[#EAF3EE] text-[#084D3A]"}`}>
             <span>Costo de estos {seleccion.length}: <span className="num">{formatoMXN(costoSel)}</span></span>
             <span className="num font-bold">{totalCent - costoSel >= 0 ? "+" : ""}{formatoMXN(totalCent - costoSel)}</span>
           </div>
@@ -363,7 +363,7 @@ function VentaContenido() {
           )}
         </Campo>
       )}
-      {canal === "plataforma" && <span className="text-xs text-[#5C6066]">Solo el ingreso neto que esperas recibir; no hace falta desglosar comisiones.</span>}
+      {canal === "plataforma" && <span className="text-xs text-[#6B6559]">Solo el ingreso neto que esperas recibir; no hace falta desglosar comisiones.</span>}
 
       {!sinBoletos && (
         <Campo etiqueta="Entrega" ayuda={entrega === "pendiente" ? "Aparecerá en Ventas › Por entregar hasta que la marques." : undefined}>
@@ -387,19 +387,19 @@ function VentaContenido() {
             {guardando ? "Guardando…" : `Confirmar venta${totalCent != null ? ` · ${formatoMXN(totalCent)}` : ""}`}
           </BotonPrincipal>
           {apartarMin === null ? (
-            <button type="button" onClick={() => setApartarMin("30")} className="min-h-11 text-sm text-[#5C6066]">Apartar en lugar de vender</button>
+            <button type="button" onClick={() => setApartarMin("30")} className="min-h-11 text-sm text-[#6B6559]">Apartar en lugar de vender</button>
           ) : (
             <Tarjeta className="flex flex-col gap-2">
               <span className="text-sm font-semibold">Apartar {seleccion.length} boletos</span>
               <Segmentado etiquetaAccesible="Duración" opciones={[{ valor: "15", texto: "15 min" }, { valor: "30", texto: "30 min" }, { valor: "60", texto: "60 min" }, { valor: "indefinido", texto: "Sin límite" }]}
                 valor={["15", "30", "60", "indefinido"].includes(apartarMin) ? apartarMin : "30"} onCambio={setApartarMin} />
-              <span className="text-[11px] text-[#5C6066]">Al vencer pasa a revisión; nunca se libera solo.</span>
-              <button type="button" onClick={apartar} disabled={guardando} className="min-h-11 rounded-xl bg-[#16181B] text-sm font-semibold text-white disabled:opacity-50">Apartar</button>
+              <span className="text-[11px] text-[#6B6559]">Al vencer pasa a revisión; nunca se libera solo.</span>
+              <button type="button" onClick={apartar} disabled={guardando} className="min-h-11 rounded-xl bg-[#1B1814] text-sm font-semibold text-white disabled:opacity-50">Apartar</button>
             </Tarjeta>
           )}
-          <button type="button" onClick={() => setSinBoletos(true)} className="rounded-xl border border-dashed border-[#DAD8D1] bg-white p-3 text-left">
+          <button type="button" onClick={() => setSinBoletos(true)} className="rounded-xl border border-dashed border-[#DDD7CB] bg-white p-3 text-left">
             <span className="block text-sm font-semibold">¿Aún no tienes los boletos?</span>
-            <span className="text-xs text-[#5C6066]">Vender sin boletos: queda como venta por conseguir</span>
+            <span className="text-xs text-[#6B6559]">Vender sin boletos: queda como venta por conseguir</span>
           </button>
         </>
       )}

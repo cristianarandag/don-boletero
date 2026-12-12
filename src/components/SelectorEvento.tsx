@@ -96,14 +96,18 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
 
   if (valor) {
     return (
-      <div className="flex items-center justify-between rounded-xl border-2 border-[#0B6B50] bg-white px-3 py-2.5">
-        <span className="flex flex-col">
+      <div className="flex items-center gap-3 rounded-2xl border border-[#E7E2D8] bg-white p-3">
+        <span className="flex h-[52px] w-12 shrink-0 flex-col items-center justify-center rounded-[10px] bg-[#FBECEC] text-[#A3232A]">
+          <span className="text-[11px] font-semibold uppercase">{new Intl.DateTimeFormat("es-MX", { month: "short", timeZone: "America/Monterrey" }).format(new Date(valor.fecha_hora)).replace(".", "")}</span>
+          <span className="text-xl font-bold leading-tight">{new Intl.DateTimeFormat("es-MX", { day: "numeric", timeZone: "America/Monterrey" }).format(new Date(valor.fecha_hora))}</span>
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-base font-semibold">{valor.evento}</span>
-          <span className="text-xs text-[#5C6066]">{valor.recinto} · {fechaHoraCorta(valor.fecha_hora)}</span>
+          <span className="text-xs text-[#6B6559]">{valor.recinto} · {fechaEvento(valor.fecha_hora).split(" · ")[0].split(" ")[0]} {fechaEvento(valor.fecha_hora).split(" · ")[1]}</span>
         </span>
         <span className="flex shrink-0 flex-col items-end">
-          <button type="button" onClick={() => { onCambio(null); setEvento(null); }} className="min-h-9 text-[13px] font-semibold text-[#0B6B50]">Cambiar</button>
-          <Link href={`/eventos?id=${valor.evento_id}`} className="min-h-7 text-xs text-[#5C6066]">Editar evento</Link>
+          <button type="button" onClick={() => { onCambio(null); setEvento(null); }} className="min-h-9 text-[13px] font-semibold text-[#B3262B]">Cambiar</button>
+          <Link href={`/eventos?id=${valor.evento_id}`} className="min-h-7 text-xs text-[#6B6559]">Editar evento</Link>
         </span>
       </div>
     );
@@ -115,16 +119,16 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
     return (
       <div className="flex flex-col gap-2 rounded-xl bg-white p-3">
         <div className="flex items-center justify-between">
-          <span className="text-[15px] font-semibold">{evento.nombre} <span className="font-normal text-[#5C6066]">· {evento.recinto}</span></span>
-          <button type="button" onClick={() => setEvento(null)} className="min-h-11 text-[13px] font-semibold text-[#0B6B50]">Cambiar</button>
+          <span className="text-[15px] font-semibold">{evento.nombre} <span className="font-normal text-[#6B6559]">· {evento.recinto}</span></span>
+          <button type="button" onClick={() => setEvento(null)} className="min-h-11 text-[13px] font-semibold text-[#B3262B]">Cambiar</button>
         </div>
-        {funciones.length > 0 && <span className="text-xs text-[#5C6066]">¿Qué fecha?</span>}
+        {funciones.length > 0 && <span className="text-xs text-[#6B6559]">¿Qué fecha?</span>}
         <div className="flex flex-wrap gap-1.5">
           {funciones.map((f) => <Chip key={f.id} onClick={() => elegirFuncion(f)}>{fechaHoraCorta(f.fecha_hora)}</Chip>)}
         </div>
-        <span className="text-xs text-[#5C6066]">{funciones.length ? "¿Otra fecha?" : "Este evento aún no tiene fecha. Agrégala:"}</span>
+        <span className="text-xs text-[#6B6559]">{funciones.length ? "¿Otra fecha?" : "Este evento aún no tiene fecha. Agrégala:"}</span>
         <FechaEvento fecha={nuevaFecha} hora={nuevaHora} onFecha={setNuevaFecha} onHora={setNuevaHora} idBase="nf" />
-        <button type="button" onClick={agregarFecha} disabled={!nuevaFecha} className="min-h-12 rounded-xl bg-[#16181B] px-3 text-sm font-semibold text-white disabled:opacity-40">Agregar fecha</button>
+        <button type="button" onClick={agregarFecha} disabled={!nuevaFecha} className="min-h-12 rounded-xl bg-[#1B1814] px-3 text-sm font-semibold text-white disabled:opacity-40">Agregar fecha</button>
         {error && <Aviso tono="error">{error}</Aviso>}
       </div>
     );
@@ -139,22 +143,22 @@ export function SelectorEvento({ valor, onCambio }: { valor: Funcion | null; onC
       />
       {lista.length > 0 && (
         <div className="flex flex-col overflow-hidden rounded-xl bg-white">
-          {texto.trim().length < 2 && <span className="px-3 pt-2 text-[11px] text-[#5C6066]">Recientes</span>}
+          {texto.trim().length < 2 && <span className="px-3 pt-2 text-[11px] text-[#6B6559]">Recientes</span>}
           {lista.map((e) => (
             <button key={`${e.evento_id}-${e.funcion?.id ?? "x"}`} type="button" onClick={() => elegirRenglon(e)}
-              className="flex min-h-11 items-center justify-between gap-3 border-b border-[#EEECE6] px-3 py-2 text-left last:border-0">
+              className="flex min-h-11 items-center justify-between gap-3 border-b border-[#F0ECE4] px-3 py-2 text-left last:border-0">
               <span className="flex min-w-0 flex-col items-start">
                 <span className="text-[15px] font-semibold">{e.nombre}</span>
-                <span className="truncate text-xs text-[#5C6066]">{e.recinto}</span>
+                <span className="truncate text-xs text-[#6B6559]">{e.recinto}</span>
               </span>
-              <span className={`shrink-0 text-right text-xs font-semibold ${e.funcion ? (e.pasada ? "text-[#8B8F95]" : "text-[#16181B]") : "text-[#8A3E06]"}`}>
-                {e.funcion ? fechaEvento(e.funcion.fecha_hora).split(" · ").map((t, i) => <span key={i} className={i ? "block font-normal text-[#5C6066]" : "block"}>{t}</span>) : "Sin fecha"}
+              <span className={`shrink-0 text-right text-xs font-semibold ${e.funcion ? (e.pasada ? "text-[#8B8F95]" : "text-[#1B1814]") : "text-[#8A5A0B]"}`}>
+                {e.funcion ? fechaEvento(e.funcion.fecha_hora).split(" · ").map((t, i) => <span key={i} className={i ? "block font-normal text-[#6B6559]" : "block"}>{t}</span>) : "Sin fecha"}
               </span>
             </button>
           ))}
         </div>
       )}
-      <button type="button" onClick={() => setCreando(true)} className="self-start text-[13px] font-semibold text-[#0B6B50] min-h-9">
+      <button type="button" onClick={() => setCreando(true)} className="self-start text-[13px] font-semibold text-[#B3262B] min-h-9">
         + Crear evento nuevo{texto.trim() ? ` "${texto.trim()}"` : ""}
       </button>
     </div>
@@ -213,8 +217,8 @@ function AltaEvento({ nombreInicial, onCreado, onCancelar }: { nombreInicial: st
         </Campo>
       )}
       {!recintoId && (
-        <div className="flex flex-col gap-2 rounded-xl bg-[#F4F3EF] p-2.5">
-          <span className="text-xs font-semibold text-[#16181B]">{recintos.length ? "Recinto nuevo" : "Recinto · escribe el primero"}</span>
+        <div className="flex flex-col gap-2 rounded-xl bg-[#F7F5F0] p-2.5">
+          <span className="text-xs font-semibold text-[#1B1814]">{recintos.length ? "Recinto nuevo" : "Recinto · escribe el primero"}</span>
           <div className="grid grid-cols-[3fr_2fr] gap-2">
             <Campo etiqueta="Nombre del recinto" id="ev-rnombre">
               <input id="ev-rnombre" placeholder="Ej. Estadio BBVA" className={claseInput} value={recintoNuevo} onChange={(e) => setRecintoNuevo(e.target.value)} />
@@ -223,14 +227,14 @@ function AltaEvento({ nombreInicial, onCreado, onCancelar }: { nombreInicial: st
               <input id="ev-ciudad" className={claseInput} value={ciudad} onChange={(e) => setCiudad(e.target.value)} />
             </Campo>
           </div>
-          <span className="text-[11px] text-[#5C6066]">Se guarda al crear el evento y la próxima vez aparece en la lista.</span>
+          <span className="text-[11px] text-[#6B6559]">Se guarda al crear el evento y la próxima vez aparece en la lista.</span>
         </div>
       )}
       <FechaEvento fecha={fecha} hora={hora} onFecha={setFecha} onHora={setHora} idBase="ev" />
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onCancelar} className="min-h-12 rounded-xl border border-[#DAD8D1] text-sm">Cancelar</button>
-        <button type="button" onClick={crear} disabled={guardando} className="min-h-12 rounded-xl bg-[#16181B] text-sm font-semibold text-white disabled:opacity-50">Crear y usar</button>
+        <button type="button" onClick={onCancelar} className="min-h-12 rounded-xl border border-[#DDD7CB] text-sm">Cancelar</button>
+        <button type="button" onClick={crear} disabled={guardando} className="min-h-12 rounded-xl bg-[#1B1814] text-sm font-semibold text-white disabled:opacity-50">Crear y usar</button>
       </div>
     </div>
   );
@@ -248,13 +252,13 @@ function FechaEvento({ fecha, hora, onFecha, onHora, idBase }: {
     <div className="flex flex-col gap-1.5">
       <div className="grid grid-cols-[3fr_2fr] gap-2">
         <Campo etiqueta="Fecha del evento" id={`${idBase}-fecha`}>
-          <input id={`${idBase}-fecha`} type="date" required className={`${claseInput} campo-fecha ${fecha ? "" : "border-[#C2570C]"}`} value={fecha} onChange={(e) => onFecha(e.target.value)} />
+          <input id={`${idBase}-fecha`} type="date" required className={`${claseInput} campo-fecha ${fecha ? "" : "border-[#E3A73B]"}`} value={fecha} onChange={(e) => onFecha(e.target.value)} />
         </Campo>
         <Campo etiqueta="Hora" id={`${idBase}-hora`}>
           <input id={`${idBase}-hora`} type="time" className={`${claseInput} campo-fecha`} value={hora} onChange={(e) => onHora(e.target.value)} />
         </Campo>
       </div>
-      <span className={`text-xs ${fecha ? "font-semibold text-[#0B6B50]" : "text-[#8A3E06]"}`}>
+      <span className={`text-xs ${fecha ? "font-semibold text-[#2F6B45]" : "text-[#8A5A0B]"}`}>
         {fecha
           ? `Evento: ${new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${fecha}T00:00:00Z`))} · ${hora || "sin hora"}`
           : "Toca el campo para elegir la fecha del evento."}

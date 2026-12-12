@@ -100,17 +100,17 @@ function FichaEvento({ e, recintos, eventos, duplicado, puedeEditar, abierto, on
       <button onClick={() => onAbrir(!abierto)} className="flex items-start justify-between gap-2 text-left">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[15px] font-semibold">{e.nombre}</span>
-          <span className="truncate text-xs text-[#5C6066]">{e.recintos?.nombre}{e.alias.length ? ` · también: ${e.alias.join(", ")}` : ""}</span>
-          {duplicado && <span className="text-[11px] font-semibold text-[#8A3E06]">Posible duplicado</span>}
+          <span className="truncate text-xs text-[#6B6559]">{e.recintos?.nombre}{e.alias.length ? ` · también: ${e.alias.join(", ")}` : ""}</span>
+          {duplicado && <span className="text-[11px] font-semibold text-[#8A5A0B]">Posible duplicado</span>}
         </span>
         <span className="shrink-0 text-right text-xs">
-          {sig ? <span className="font-semibold">{fechaEvento(sig).split(" · ")[0]}</span> : <span className="text-[#5C6066]">{e.funciones.length ? "Ya pasó" : "Sin fecha"}</span>}
-          <span className="block text-[#5C6066]">{e.funciones.length} {e.funciones.length === 1 ? "fecha" : "fechas"}</span>
+          {sig ? <span className="font-semibold">{fechaEvento(sig).split(" · ")[0]}</span> : <span className="text-[#6B6559]">{e.funciones.length ? "Ya pasó" : "Sin fecha"}</span>}
+          <span className="block text-[#6B6559]">{e.funciones.length} {e.funciones.length === 1 ? "fecha" : "fechas"}</span>
         </span>
       </button>
       {abierto && (puedeEditar
         ? <EditarEvento e={e} recintos={recintos} eventos={eventos} onCambio={onCambio} onCerrar={() => onAbrir(false)} />
-        : <span className="text-xs text-[#5C6066]">Con tu rol solo puedes ver los eventos.</span>)}
+        : <span className="text-xs text-[#6B6559]">Con tu rol solo puedes ver los eventos.</span>)}
     </Tarjeta>
   );
 }
@@ -165,7 +165,7 @@ function EditarEvento({ e, recintos, eventos, onCambio, onCerrar }: {
     .sort((a, b) => Number(b.recinto_id === e.recinto_id) - Number(a.recinto_id === e.recinto_id) || a.nombre.localeCompare(b.nombre));
 
   return (
-    <div className="flex flex-col gap-3 border-t border-[#EEECE6] pt-3">
+    <div className="flex flex-col gap-3 border-t border-[#F0ECE4] pt-3">
       <Campo etiqueta="Nombre del evento" id={`en-${e.id}`}>
         <input id={`en-${e.id}`} className={claseInput} value={nombre} onChange={(x) => setNombre(x.target.value)} />
       </Campo>
@@ -182,25 +182,25 @@ function EditarEvento({ e, recintos, eventos, onCambio, onCerrar }: {
       <Campo etiqueta="Otros nombres para buscarlo (separados por coma)" id={`es-${e.id}`}>
         <input id={`es-${e.id}`} placeholder="BSB, Backstreet" className={claseInput} value={alias} onChange={(x) => setAlias(x.target.value)} />
       </Campo>
-      <button onClick={guardar} disabled={ocupado} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-50">Guardar cambios</button>
+      <button onClick={guardar} disabled={ocupado} className="min-h-11 rounded-xl bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-50">Guardar cambios</button>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-[#5C6066]">Fechas</span>
-        {e.funciones.length === 0 && <span className="text-xs text-[#5C6066]">Este evento no tiene fechas.</span>}
+        <span className="text-xs font-semibold text-[#6B6559]">Fechas</span>
+        {e.funciones.length === 0 && <span className="text-xs text-[#6B6559]">Este evento no tiene fechas.</span>}
         {e.funciones.map((f) => <FilaFuncion key={f.id} f={f} onCambio={onCambio} />)}
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <input aria-label="Nueva fecha" type="date" className={`${claseInput} campo-fecha`} value={nuevaFecha} onChange={(x) => setNuevaFecha(x.target.value)} />
           <input aria-label="Hora" type="time" className={`${claseInput} campo-fecha w-28`} value={nuevaHora} onChange={(x) => setNuevaHora(x.target.value)} />
         </div>
-        <button onClick={agregarFecha} disabled={ocupado || !nuevaFecha} className="min-h-10 rounded-xl border border-[#DAD8D1] bg-white text-sm font-semibold disabled:opacity-40">+ Agregar fecha</button>
+        <button onClick={agregarFecha} disabled={ocupado || !nuevaFecha} className="min-h-10 rounded-xl border border-[#DDD7CB] bg-white text-sm font-semibold disabled:opacity-40">+ Agregar fecha</button>
       </div>
 
       <div className="flex flex-col gap-1.5">
         {!juntar ? (
-          <button onClick={() => setJuntar(true)} className="min-h-9 self-start text-xs font-semibold text-[#8A3E06]">Juntar con otro evento (duplicado)</button>
+          <button onClick={() => setJuntar(true)} className="min-h-9 self-start text-xs font-semibold text-[#8A5A0B]">Juntar con otro evento (duplicado)</button>
         ) : (
           <>
-            <span className="text-xs leading-relaxed text-[#5C6066]">Si lo capturaste dos veces, elige el evento que se queda. Todo lo de este pasa a ese; si coinciden fecha y hora, se unen en una sola.</span>
+            <span className="text-xs leading-relaxed text-[#6B6559]">Si lo capturaste dos veces, elige el evento que se queda. Todo lo de este pasa a ese; si coinciden fecha y hora, se unen en una sola.</span>
             <select aria-label="Evento que se queda" className={claseInput} value={destino} onChange={(x) => setDestino(x.target.value)}>
               <option value="">Elige el evento que se queda…</option>
               {candidatos.map((c) => (
@@ -210,8 +210,8 @@ function EditarEvento({ e, recintos, eventos, onCambio, onCerrar }: {
               ))}
             </select>
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => setJuntar(false)} className="min-h-10 rounded-xl border border-[#DAD8D1] bg-white text-sm">Cancelar</button>
-              <button onClick={juntarCon} disabled={ocupado || !destino} className="min-h-10 rounded-xl bg-[#8A3E06] text-sm font-semibold text-white disabled:opacity-40">Juntar</button>
+              <button onClick={() => setJuntar(false)} className="min-h-10 rounded-xl border border-[#DDD7CB] bg-white text-sm">Cancelar</button>
+              <button onClick={juntarCon} disabled={ocupado || !destino} className="min-h-10 rounded-xl bg-[#8A5A0B] text-sm font-semibold text-white disabled:opacity-40">Juntar</button>
             </div>
           </>
         )}
@@ -243,16 +243,16 @@ function FilaFuncion({ f, onCambio }: { f: Funcion; onCambio: (msg?: string) => 
 
   if (!editando) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg bg-[#F4F3EF] px-2.5 py-2">
+      <div className="flex items-center justify-between gap-2 rounded-lg bg-[#F7F5F0] px-2.5 py-2">
         <span className={`text-[13px] ${f.estado === "cancelada" ? "text-[#8B8F95] line-through" : ""}`}>
-          {fechaEvento(f.fecha_hora)}{f.estado !== "programada" ? <span className="ml-1 text-xs text-[#8A3E06] no-underline"> · {ESTADOS[f.estado]}</span> : null}
+          {fechaEvento(f.fecha_hora)}{f.estado !== "programada" ? <span className="ml-1 text-xs text-[#8A5A0B] no-underline"> · {ESTADOS[f.estado]}</span> : null}
         </span>
-        <button onClick={() => setEditando(true)} className="shrink-0 text-xs font-semibold text-[#0B6B50]">Editar</button>
+        <button onClick={() => setEditando(true)} className="shrink-0 text-xs font-semibold text-[#B3262B]">Editar</button>
       </div>
     );
   }
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-[#F4F3EF] p-2.5">
+    <div className="flex flex-col gap-2 rounded-lg bg-[#F7F5F0] p-2.5">
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <input aria-label="Fecha" type="date" className={`${claseInput} campo-fecha`} value={fecha} onChange={(x) => setFecha(x.target.value)} />
         <input aria-label="Hora" type="time" className={`${claseInput} campo-fecha w-28`} value={hora} onChange={(x) => setHora(x.target.value)} />
@@ -260,11 +260,11 @@ function FilaFuncion({ f, onCambio }: { f: Funcion; onCambio: (msg?: string) => 
       <select aria-label="Estado de la fecha" className={claseInput} value={estado} onChange={(x) => setEstado(x.target.value)}>
         {Object.entries(ESTADOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
-      {estado === "pospuesta" && <span className="text-[11px] text-[#5C6066]">Si ya tiene fecha nueva, cámbiala arriba y déjala como Programada.</span>}
+      {estado === "pospuesta" && <span className="text-[11px] text-[#6B6559]">Si ya tiene fecha nueva, cámbiala arriba y déjala como Programada.</span>}
       {error && <span className="text-xs text-[#8A1C1C]">{error}</span>}
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => { setEditando(false); setFecha(inicial.fecha); setHora(inicial.hora); setEstado(f.estado); }} className="min-h-10 rounded-xl border border-[#DAD8D1] bg-white text-sm">Cancelar</button>
-        <button onClick={guardar} className="min-h-10 rounded-xl bg-[#16181B] text-sm font-semibold text-white">Guardar</button>
+        <button onClick={() => { setEditando(false); setFecha(inicial.fecha); setHora(inicial.hora); setEstado(f.estado); }} className="min-h-10 rounded-xl border border-[#DDD7CB] bg-white text-sm">Cancelar</button>
+        <button onClick={guardar} className="min-h-10 rounded-xl bg-[#1B1814] text-sm font-semibold text-white">Guardar</button>
       </div>
     </div>
   );

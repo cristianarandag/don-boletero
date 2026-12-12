@@ -81,17 +81,17 @@ function Bitacora() {
       {!registro && (
         <Tarjeta className="flex flex-col gap-2.5">
           <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar folio, nombre, asiento…" type="search"
-            className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white px-3 text-[15px]" />
+            className="min-h-11 rounded-xl border border-[#DDD7CB] bg-white px-3 text-[15px]" />
           <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
             {TIPOS.map((t) => (
               <button key={t.id} onClick={() => setTipo(t.id)}
-                className={`min-h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold ${tipo === t.id ? "bg-[#16181B] text-white" : "bg-[#EEECE6] text-[#3D4045]"}`}>
+                className={`min-h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold ${tipo === t.id ? "bg-[#1B1814] text-white" : "bg-[#F0ECE4] text-[#3D4045]"}`}>
                 {t.texto}
               </button>
             ))}
           </div>
           {usuarios.length > 1 && (
-            <select value={usuario} onChange={(e) => setUsuario(e.target.value)} className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white px-3 text-[15px]">
+            <select value={usuario} onChange={(e) => setUsuario(e.target.value)} className="min-h-11 rounded-xl border border-[#DDD7CB] bg-white px-3 text-[15px]">
               <option value="">Todos los usuarios</option>
               {usuarios.map((u) => <option key={u.usuario_id} value={u.usuario_id}>{u.nombre}</option>)}
             </select>
@@ -105,30 +105,30 @@ function Bitacora() {
 
       {dias.map((d) => (
         <div key={d.dia} className="flex flex-col gap-1.5">
-          <span className="px-1 text-xs font-semibold uppercase tracking-wide text-[#5C6066]">{d.dia}</span>
+          <span className="px-1 text-xs font-semibold uppercase tracking-wide text-[#6B6559]">{d.dia}</span>
           <Tarjeta className="flex flex-col py-1">
             {d.ops.map((o) => {
               const abiertoAqui = abierto === o.grupo;
               const hora = new Date(o.fecha).toLocaleTimeString("es-MX", { timeZone: "America/Monterrey", hour: "2-digit", minute: "2-digit" });
               return (
-                <div key={o.grupo} className="border-b border-[#EEECE6] last:border-0">
+                <div key={o.grupo} className="border-b border-[#F0ECE4] last:border-0">
                   <button onClick={() => setAbierto(abiertoAqui ? null : o.grupo)} className="flex w-full items-start gap-3 py-2.5 text-left">
-                    <span className="w-11 shrink-0 pt-0.5 text-xs tabular-nums text-[#5C6066]">{hora}</span>
+                    <span className="w-11 shrink-0 pt-0.5 text-xs tabular-nums text-[#6B6559]">{hora}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="text-[14px] font-semibold leading-snug">{resumir(o)}</span>
-                      <span className="text-xs text-[#5C6066]">{o.nombre ?? (o.usuario ? "Usuario eliminado" : "Sistema (automático)")}</span>
+                      <span className="text-xs text-[#6B6559]">{o.nombre ?? (o.usuario ? "Usuario eliminado" : "Sistema (automático)")}</span>
                     </span>
-                    <span className={`pt-0.5 text-[#5C6066] transition-transform ${abiertoAqui ? "rotate-180" : ""}`} aria-hidden>⌄</span>
+                    <span className={`pt-0.5 text-[#6B6559] transition-transform ${abiertoAqui ? "rotate-180" : ""}`} aria-hidden>⌄</span>
                   </button>
                   {abiertoAqui && (
                     <div className="mb-2.5 ml-14 flex flex-col gap-2.5">
                       {agruparDetalle(o.cambios).map((g, i) => (
                         <div key={i} className="flex flex-col gap-1">
                           <span className="text-xs font-semibold">{g.titulo}</span>
-                          {g.filas.length === 0 && <span className="text-xs text-[#5C6066]">Sin datos visibles</span>}
+                          {g.filas.length === 0 && <span className="text-xs text-[#6B6559]">Sin datos visibles</span>}
                           {g.filas.map((f, j) => (
                             <span key={j} className="text-xs leading-relaxed text-[#3D4045]">
-                              <span className="text-[#5C6066]">{f.campo}: </span>{f.texto}
+                              <span className="text-[#6B6559]">{f.campo}: </span>{f.texto}
                             </span>
                           ))}
                         </div>
@@ -143,12 +143,12 @@ function Bitacora() {
       ))}
 
       {hayMas && (
-        <button onClick={verMas} disabled={cargandoMas} className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white text-[15px] font-semibold disabled:opacity-50">
+        <button onClick={verMas} disabled={cargandoMas} className="min-h-11 rounded-xl border border-[#DDD7CB] bg-white text-[15px] font-semibold disabled:opacity-50">
           {cargandoMas ? "Cargando…" : "Ver más"}
         </button>
       )}
       {!registro && (
-        <span className="px-1 text-center text-xs text-[#5C6066]">La bitácora registra cada cambio con quién y cuándo. Nadie puede editarla ni borrarla.</span>
+        <span className="px-1 text-center text-xs text-[#6B6559]">La bitácora registra cada cambio con quién y cuándo. Nadie puede editarla ni borrarla.</span>
       )}
     </Pantalla>
   );

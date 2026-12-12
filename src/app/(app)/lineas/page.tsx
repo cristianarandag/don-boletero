@@ -64,7 +64,7 @@ export default function Lineas() {
 
   return (
     <Pantalla titulo="Líneas" cerrarA="/mas">
-      <span className="text-xs text-[#5C6066]">Ordenadas por la próxima recarga. Marca varias para recargarlas de una vez.</span>
+      <span className="text-xs text-[#6B6559]">Ordenadas por la próxima recarga. Marca varias para recargarlas de una vez.</span>
       {error && <Aviso tono="error">{error}</Aviso>}
       {aviso && <Aviso tono="bien">{aviso}</Aviso>}
       {!lineas && !error && <Cargando />}
@@ -80,33 +80,33 @@ export default function Lineas() {
               )}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[15px] font-semibold">{l.numero}</span>
-                <span className="text-xs text-[#5C6066]">
+                <span className="text-xs text-[#6B6559]">
                   {[l.compania, l.importe_cent ? `${formatoMXN(l.importe_cent)} cada ${l.periodicidad_dias} días` : `cada ${l.periodicidad_dias} días`, l.estado !== "activa" && l.estado].filter(Boolean).join(" · ")}
                 </span>
                 {l.cuentas_plataforma.length > 0 && (
-                  <span className="truncate text-[11px] text-[#5C6066]">{l.cuentas_plataforma.map((c) => `${c.plataformas.nombre}${c.correos ? ` (${c.correos.email})` : ""}`).join(", ")}</span>
+                  <span className="truncate text-[11px] text-[#6B6559]">{l.cuentas_plataforma.map((c) => `${c.plataformas.nombre}${c.correos ? ` (${c.correos.email})` : ""}`).join(", ")}</span>
                 )}
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 {l.proxima_recarga ? (
-                  <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${d! < 0 ? "bg-[#FDECEC] text-[#8A1C1C]" : d! <= 2 ? "bg-[#FFF4E8] text-[#8A3E06]" : "bg-[#EEECE6] text-[#5C6066]"}`}>
+                  <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${d! < 0 ? "bg-[#FDECEC] text-[#8A1C1C]" : d! <= 2 ? "bg-[#FBF1DE] text-[#8A5A0B]" : "bg-[#F0ECE4] text-[#6B6559]"}`}>
                     {d! < 0 ? `Vencida ${corta(l.proxima_recarga)}` : d === 0 ? "Recargar hoy" : `Recargar ${corta(l.proxima_recarga)}`}
                   </span>
-                ) : <span className="text-[11px] text-[#5C6066]">Sin recargas</span>}
-                {l.estado === "activa" && <button onClick={() => recargar([l])} className="rounded-md bg-[#0B6B50] px-2 py-1 text-xs font-semibold text-white">Recargar</button>}
+                ) : <span className="text-[11px] text-[#6B6559]">Sin recargas</span>}
+                {l.estado === "activa" && <button onClick={() => recargar([l])} className="rounded-md bg-[#B3262B] px-2 py-1 text-xs font-semibold text-white">Recargar</button>}
               </span>
             </div>
             {editando === l.id ? <EditarLinea l={l} onListo={() => { setEditando(null); setVersion((v) => v + 1); }} onCancelar={() => setEditando(null)} />
-              : <button onClick={() => setEditando(l.id)} className="min-h-10 self-start rounded-lg border border-[#DAD8D1] px-3 text-xs font-semibold text-[#0B6B50]">Editar línea</button>}
+              : <button onClick={() => setEditando(l.id)} className="min-h-10 self-start rounded-lg border border-[#DDD7CB] px-3 text-xs font-semibold text-[#B3262B]">Editar línea</button>}
           </Tarjeta>
         );
       })}
       {seleccion.length > 0 && (
-        <button onClick={() => recargar(seleccion)} className="min-h-12 rounded-2xl bg-[#0B6B50] text-[15px] font-bold text-white">
+        <button onClick={() => recargar(seleccion)} className="min-h-12 rounded-2xl bg-[#B3262B] text-[15px] font-bold text-white">
           Recargar {seleccion.length} {seleccion.length === 1 ? "línea" : "líneas"} · <Monto cent={seleccion.reduce((s, l) => s + (l.importe_cent ?? 0), 0)} />
         </button>
       )}
-      <button onClick={nueva} className="min-h-12 rounded-2xl border border-[#DAD8D1] bg-white text-[15px] font-semibold">+ Agregar línea</button>
+      <button onClick={nueva} className="min-h-12 rounded-2xl border border-[#DDD7CB] bg-white text-[15px] font-semibold">+ Agregar línea</button>
     </Pantalla>
   );
 }
@@ -177,7 +177,7 @@ function EditarLinea({ l, onListo, onCancelar }: { l: Linea; onListo: () => void
   const etiqueta = (c: { plataformas: { nombre: string }; correos: { email: string } | null }) => `${c.plataformas.nombre}${c.correos ? ` · ${c.correos.email}` : ""}`;
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-[#F4F3EF] p-2.5">
+    <div className="flex flex-col gap-2 rounded-xl bg-[#F7F5F0] p-2.5">
       <div className="grid grid-cols-2 gap-2">
         <Campo etiqueta="Número" id={`ln-${l.id}`}><input id={`ln-${l.id}`} type="tel" inputMode="numeric" className={claseInput} value={numero} onChange={(e) => setNumero(e.target.value)} /></Campo>
         <Campo etiqueta="Compañía" id={`lc-${l.id}`}><input id={`lc-${l.id}`} placeholder="Telcel, AT&T…" className={claseInput} value={compania} onChange={(e) => setCompania(e.target.value)} /></Campo>
@@ -197,8 +197,8 @@ function EditarLinea({ l, onListo, onCancelar }: { l: Linea; onListo: () => void
       </Campo>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-[#5C6066]">Cuentas que usan este teléfono</span>
-        {l.cuentas_plataforma.length === 0 && ligar.length === 0 && <span className="text-xs text-[#5C6066]">Ninguna todavía.</span>}
+        <span className="text-xs font-semibold text-[#6B6559]">Cuentas que usan este teléfono</span>
+        {l.cuentas_plataforma.length === 0 && ligar.length === 0 && <span className="text-xs text-[#6B6559]">Ninguna todavía.</span>}
         {l.cuentas_plataforma.map((c) => (
           <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5">
             <span className={`min-w-0 truncate text-xs ${quitar.has(c.id) ? "text-[#8A1C1C] line-through" : ""}`}>{etiqueta(c)}</span>
@@ -208,8 +208,8 @@ function EditarLinea({ l, onListo, onCancelar }: { l: Linea; onListo: () => void
         ))}
         {ligar.map((c) => (
           <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5">
-            <span className="min-w-0 truncate text-xs text-[#0B6B50]">+ {etiqueta(c)}{c.linea_id ? " (cambia de teléfono)" : ""}</span>
-            <button type="button" onClick={() => setLigar(ligar.filter((x) => x.id !== c.id))} className="shrink-0 text-xs font-semibold text-[#5C6066]">Quitar</button>
+            <span className="min-w-0 truncate text-xs text-[#2F6B45]">+ {etiqueta(c)}{c.linea_id ? " (cambia de teléfono)" : ""}</span>
+            <button type="button" onClick={() => setLigar(ligar.filter((x) => x.id !== c.id))} className="shrink-0 text-xs font-semibold text-[#6B6559]">Quitar</button>
           </div>
         ))}
         {disponibles.length > 0 && (
@@ -221,13 +221,13 @@ function EditarLinea({ l, onListo, onCancelar }: { l: Linea; onListo: () => void
             {disponibles.map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}{c.linea_id ? " · ya tiene otro tel." : " · sin tel."}</option>)}
           </select>
         )}
-        <span className="text-[11px] text-[#5C6066]">Un teléfono puede estar en varias plataformas, pero solo en una cuenta de cada plataforma.</span>
+        <span className="text-[11px] text-[#6B6559]">Un teléfono puede estar en varias plataformas, pero solo en una cuenta de cada plataforma.</span>
       </div>
 
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white text-sm">Cancelar</button>
-        <button onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-50">{guardando ? "Guardando…" : "Guardar"}</button>
+        <button onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DDD7CB] bg-white text-sm">Cancelar</button>
+        <button onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-50">{guardando ? "Guardando…" : "Guardar"}</button>
       </div>
     </div>
   );

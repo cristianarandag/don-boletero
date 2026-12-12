@@ -90,7 +90,7 @@ export default function Ventas() {
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist">
         {pestañas.map((p) => (
           <button key={p.id} role="tab" aria-selected={tab === p.id} onClick={() => setTab(p.id)}
-            className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm ${tab === p.id ? "bg-[#16181B] font-semibold text-white" : "border border-[#DAD8D1] bg-white"}`}>
+            className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm ${tab === p.id ? "bg-[#1B1814] font-semibold text-white" : "border border-[#DDD7CB] bg-white"}`}>
             {p.texto} · {conteos[p.id]}
           </button>
         ))}
@@ -133,7 +133,7 @@ async function cargarVentas(ids: string[]) {
 function Fila2({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3 text-[13px]">
-      <span className="shrink-0 text-[#5C6066]">{etiqueta}</span>
+      <span className="shrink-0 text-[#6B6559]">{etiqueta}</span>
       <span className="min-w-0 break-words text-right font-medium">{children}</span>
     </div>
   );
@@ -163,25 +163,25 @@ function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; accio
         <div className="flex items-start justify-between gap-2">
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[15px] font-semibold">{v.funciones.eventos.nombre}</span>
-            <span className="truncate text-xs text-[#5C6066]">{quien(v)} · {activos.length} {activos.length === 1 ? "boleto" : "boletos"}</span>
+            <span className="truncate text-xs text-[#6B6559]">{quien(v)} · {activos.length} {activos.length === 1 ? "boleto" : "boletos"}</span>
           </span>
           <span className="flex shrink-0 items-start gap-1.5">
-            <span className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold ${dias <= 3 && dias >= 0 ? "bg-[#FFF4E8] text-[#8A3E06]" : "bg-[#EEECE6] text-[#5C6066]"}`}>
+            <span className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold ${dias <= 3 && dias >= 0 ? "bg-[#FBF1DE] text-[#8A5A0B]" : "bg-[#F0ECE4] text-[#6B6559]"}`}>
               {dias < 0 ? "Evento pasado" : dias === 0 ? "Evento hoy" : `Evento en ${dias} ${dias === 1 ? "día" : "días"}`}
             </span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6066" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className={`mt-1 transition-transform ${abierta ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B6559" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className={`mt-1 transition-transform ${abierta ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
           </span>
         </div>
-        <div className="flex justify-between text-xs text-[#5C6066]">
+        <div className="flex justify-between text-xs text-[#6B6559]">
           <span>{v.folio_interno}{v.folio_externo ? ` · orden ${v.folio_externo}` : ""}{faltan > 0 ? ` · ${faltan} por entregar` : " · entregada"}</span>
-          <Monto cent={v.total_neto_cent} className="font-semibold text-[#16181B]" />
+          <Monto cent={v.total_neto_cent} className="font-semibold text-[#1B1814]" />
         </div>
       </button>
 
       {abierta && (
-        <div className="flex flex-col gap-3 border-t border-[#EEECE6] pt-2.5">
+        <div className="flex flex-col gap-3 border-t border-[#F0ECE4] pt-2.5">
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C6066]">Comprador</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6559]">Comprador</span>
             {v.contactos ? (
               <>
                 <Fila2 etiqueta="Cliente">{v.contactos.nombre}</Fila2>
@@ -202,19 +202,19 @@ function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; accio
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C6066]">Boletos y desde dónde enviarlos</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6559]">Boletos y desde dónde enviarlos</span>
             {[...porOrden.values()].map(({ compra: c, boletos }) => (
-              <div key={c.id} className="flex flex-col gap-1 rounded-xl bg-[#F4F3EF] p-2.5">
+              <div key={c.id} className="flex flex-col gap-1 rounded-xl bg-[#F7F5F0] p-2.5">
                 <span className="text-[13px] font-semibold">{c.cuentas_plataforma?.correos?.email ?? c.contactos?.nombre ?? "Cuenta sin registrar"}</span>
-                <span className="text-[11px] text-[#5C6066]">
+                <span className="text-[11px] text-[#6B6559]">
                   {[c.plataformas?.nombre, c.folio_externo && `orden de compra ${c.folio_externo}`, c.folio_interno].filter(Boolean).join(" · ")}
                 </span>
                 {[...new Set(boletos.map((b) => zona(b.boletos)))].map((z) => (
                   <div key={z} className="flex flex-wrap items-center gap-1">
-                    <span className="mr-1 text-xs text-[#5C6066]">{z}</span>
+                    <span className="mr-1 text-xs text-[#6B6559]">{z}</span>
                     {boletos.filter((b) => zona(b.boletos) === z).sort((a, b) => Number(a.boletos.asiento) - Number(b.boletos.asiento)).map((b) => (
                       <span key={b.boleto_id} title={b.entregado ? "entregado" : "por entregar"}
-                        className={`min-w-8 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold ${b.entregado ? "bg-[#EEECE6] text-[#5C6066] line-through" : "bg-white text-[#16181B] ring-1 ring-[#DAD8D1]"}`}>
+                        className={`min-w-8 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold ${b.entregado ? "bg-[#F0ECE4] text-[#6B6559] line-through" : "bg-white text-[#1B1814] ring-1 ring-[#DDD7CB]"}`}>
                         {b.boletos.asiento ?? "·"}
                       </span>
                     ))}
@@ -222,13 +222,13 @@ function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; accio
                 ))}
               </div>
             ))}
-            <span className="text-[11px] text-[#5C6066]">Los asientos tachados ya se entregaron.</span>
+            <span className="text-[11px] text-[#6B6559]">Los asientos tachados ya se entregaron.</span>
           </div>
 
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C6066]">Números</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6559]">Números</span>
             <Fila2 etiqueta="Total"><Monto cent={v.total_neto_cent} /></Fila2>
-            <Fila2 etiqueta="Ganancia de estos boletos"><Monto cent={ganancia} className={ganancia < 0 ? "text-[#8A1C1C]" : "text-[#0B6B50]"} /></Fila2>
+            <Fila2 etiqueta="Ganancia de estos boletos"><Monto cent={ganancia} className={ganancia < 0 ? "text-[#8A1C1C]" : "text-[#2F6B45]"} /></Fila2>
           </div>
           {extra}
           {editando ? (
@@ -245,10 +245,10 @@ function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; accio
             />
           ) : (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setEditando(true)} className="min-h-10 flex-1 rounded-[10px] border border-[#DAD8D1] text-sm font-semibold text-[#0B6B50]">Editar o anular venta</button>
+              <button type="button" onClick={() => setEditando(true)} className="min-h-10 flex-1 rounded-[10px] border border-[#DDD7CB] text-sm font-semibold text-[#B3262B]">Editar o anular venta</button>
               {esAdmin && (
                 <Link href={`/auditoria?registro=${v.id}&titulo=${encodeURIComponent(v.folio_interno)}&volver=/ventas`}
-                  className="flex min-h-10 items-center rounded-[10px] border border-[#DAD8D1] px-3 text-sm font-semibold text-[#3D4045]">Historial</Link>
+                  className="flex min-h-10 items-center rounded-[10px] border border-[#DDD7CB] px-3 text-sm font-semibold text-[#3D4045]">Historial</Link>
               )}
             </div>
           )}
@@ -277,7 +277,7 @@ function PorEntregar({ version, recargar, texto }: { version: number; recargar: 
   const lista = datos.filter((v) => coincideVenta(texto, v));
   return (
     <>
-      <span className="text-xs text-[#5C6066]">Ordenadas por fecha del evento, la más próxima primero. Toca una venta para ver el comprador y desde qué cuenta enviar.</span>
+      <span className="text-xs text-[#6B6559]">Ordenadas por fecha del evento, la más próxima primero. Toca una venta para ver el comprador y desde qué cuenta enviar.</span>
       {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
       {lista.map((v) => {
         const activos = v.venta_boletos.filter((b) => b.activo);
@@ -301,13 +301,13 @@ function PorEntregar({ version, recargar, texto }: { version: number; recargar: 
               <div className="grid grid-cols-2 gap-2">
                 {parcial?.venta === v.id ? (
                   <>
-                    <button onClick={() => marcar(v.id, [...parcial.ids])} disabled={parcial.ids.size === 0} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-40">Entregar {parcial.ids.size}</button>
-                    <button onClick={() => setParcial(null)} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">Cancelar</button>
+                    <button onClick={() => marcar(v.id, [...parcial.ids])} disabled={parcial.ids.size === 0} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-40">Entregar {parcial.ids.size}</button>
+                    <button onClick={() => setParcial(null)} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Cancelar</button>
                   </>
                 ) : (
                   <>
-                    <button onClick={() => marcar(v.id)} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white">{faltan.length < activos.length ? `Entregar los ${faltan.length} restantes` : "Marcar entregados"}</button>
-                    <button onClick={() => setParcial({ venta: v.id, ids: new Set() })} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">Entrega parcial</button>
+                    <button onClick={() => marcar(v.id)} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white">{faltan.length < activos.length ? `Entregar los ${faltan.length} restantes` : "Marcar entregados"}</button>
+                    <button onClick={() => setParcial({ venta: v.id, ids: new Set() })} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Entrega parcial</button>
                   </>
                 )}
               </div>
@@ -331,7 +331,7 @@ function Todas({ version, recargar, texto }: { version: number; recargar: () => 
   const lista = datos.filter((v) => coincideVenta(texto, v));
   return (
     <>
-      <span className="text-xs text-[#5C6066]">Todas tus ventas, la más reciente primero.</span>
+      <span className="text-xs text-[#6B6559]">Todas tus ventas, la más reciente primero.</span>
       {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
       {lista.map((v) => <TarjetaVenta key={v.id} v={v} recargar={recargar} />)}
     </>
@@ -360,19 +360,19 @@ function PorCobrar({ version, recargar, texto }: { version: number; recargar: ()
   const lista = datos.filter((d) => coincideVenta(texto, d.venta));
   return (
     <>
-      <span className="text-xs text-[#5C6066]">Total por cobrar: <Monto cent={datos.reduce((s, d) => s + d.saldo_cent, 0)} className="font-semibold text-[#16181B]" /></span>
+      <span className="text-xs text-[#6B6559]">Total por cobrar: <Monto cent={datos.reduce((s, d) => s + d.saldo_cent, 0)} className="font-semibold text-[#1B1814]" /></span>
       {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
       {lista.map((d) => (
         <TarjetaVenta key={d.venta_id} v={d.venta} recargar={recargar} acciones={
           <>
-            <div className="grid grid-cols-3 gap-2 text-xs text-[#5C6066]">
-              <span className="flex flex-col">Total<Monto cent={d.total_neto_cent} className="text-sm font-semibold text-[#16181B]" /></span>
-              <span className="flex flex-col">Cobrado<Monto cent={d.cobrado_cent} className="text-sm font-semibold text-[#16181B]" /></span>
-              <span className="flex flex-col">Saldo<Monto cent={d.saldo_cent} className="text-sm font-bold text-[#16181B]" /></span>
+            <div className="grid grid-cols-3 gap-2 text-xs text-[#6B6559]">
+              <span className="flex flex-col">Total<Monto cent={d.total_neto_cent} className="text-sm font-semibold text-[#1B1814]" /></span>
+              <span className="flex flex-col">Cobrado<Monto cent={d.cobrado_cent} className="text-sm font-semibold text-[#1B1814]" /></span>
+              <span className="flex flex-col">Saldo<Monto cent={d.saldo_cent} className="text-sm font-bold text-[#1B1814]" /></span>
             </div>
             {(d.dias_atraso ?? 0) > 0 && <span className="text-xs font-semibold text-[#8A1C1C]">{d.dias_atraso} días de atraso</span>}
-            {d.vence_cobro && <span className="text-xs text-[#5C6066]">Vence el {fechaCorta(`${d.vence_cobro}T12:00:00Z`)}</span>}
-            <button onClick={() => abonar(d.venta_id, d.saldo_cent)} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white">Registrar pago</button>
+            {d.vence_cobro && <span className="text-xs text-[#6B6559]">Vence el {fechaCorta(`${d.vence_cobro}T12:00:00Z`)}</span>}
+            <button onClick={() => abonar(d.venta_id, d.saldo_cent)} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white">Registrar pago</button>
           </>
         } />
       ))}
@@ -403,27 +403,27 @@ function Apartados({ version, recargar, texto }: { version: number; recargar: ()
   const lista = datos.filter((a) => coincide(texto, a.boletos.funciones.eventos.nombre, a.contactos?.nombre, a.boletos.seccion, a.boletos.fila, a.boletos.asiento));
   return (
     <>
-      <span className="text-xs text-[#5C6066]">Al vencer pasan a revisión; ninguno se libera solo.</span>
+      <span className="text-xs text-[#6B6559]">Al vencer pasan a revisión; ninguno se libera solo.</span>
       {lista.length === 0 && <Aviso>Ningún apartado coincide con la búsqueda.</Aviso>}
       {lista.map((a) => (
-        <Tarjeta key={a.id} className={`flex flex-col gap-2 ${a.estado === "en_revision" ? "ring-2 ring-[#C2570C]" : ""}`}>
+        <Tarjeta key={a.id} className={`flex flex-col gap-2 ${a.estado === "en_revision" ? "ring-2 ring-[#E3A73B]" : ""}`}>
           <div className="flex items-start justify-between gap-2">
             <span className="flex flex-col gap-0.5">
               <span className="text-[15px] font-semibold">{a.boletos.funciones.eventos.nombre}</span>
-              <span className="text-xs text-[#5C6066]">{lugar(a.boletos)}{a.contactos ? ` · ${a.contactos.nombre}` : ""}</span>
+              <span className="text-xs text-[#6B6559]">{lugar(a.boletos)}{a.contactos ? ` · ${a.contactos.nombre}` : ""}</span>
             </span>
-            <span className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold ${a.estado === "en_revision" ? "bg-[#FFF4E8] text-[#8A3E06]" : "bg-[#EEECE6] text-[#5C6066]"}`}>
+            <span className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold ${a.estado === "en_revision" ? "bg-[#FBF1DE] text-[#8A5A0B]" : "bg-[#F0ECE4] text-[#6B6559]"}`}>
               {a.estado === "en_revision" ? "Vencido · revisar" : a.vence_en ? `Vence ${fechaHoraCorta(a.vence_en)}` : "Sin límite"}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <Link href="/venta" className="flex min-h-11 items-center justify-center rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white">Vender</Link>
-            <button onClick={() => accion("extender_apartado", { p_apartado_id: a.id, p_minutos: 30 })} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">+30 min</button>
-            <button onClick={() => accion("liberar_apartado", { p_apartado_id: a.id })} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">Liberar</button>
+            <Link href="/venta" className="flex min-h-11 items-center justify-center rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white">Vender</Link>
+            <button onClick={() => accion("extender_apartado", { p_apartado_id: a.id, p_minutos: 30 })} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">+30 min</button>
+            <button onClick={() => accion("liberar_apartado", { p_apartado_id: a.id })} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Liberar</button>
           </div>
         </Tarjeta>
       ))}
-      <span className="text-xs text-[#5C6066]">Para vender un apartado, elige el evento en Nueva venta y toca el asiento naranja en el mapa.</span>
+      <span className="text-xs text-[#6B6559]">Para vender un apartado, elige el evento en Nueva venta y toca el asiento naranja en el mapa.</span>
     </>
   );
 }
@@ -466,11 +466,11 @@ function PorConseguir({ version, recargar, texto }: { version: number; recargar:
           <div className="flex items-start justify-between gap-2">
             <span className="flex flex-col gap-0.5">
               <span className="text-[15px] font-semibold">{d.venta.funciones.eventos.nombre}</span>
-              <span className="text-xs text-[#5C6066]">{d.zona} · faltan {d.faltan} de {d.cantidad} · {quien(d.venta)}</span>
+              <span className="text-xs text-[#6B6559]">{d.zona} · faltan {d.faltan} de {d.cantidad} · {quien(d.venta)}</span>
             </span>
-            {d.fecha_compromiso && <span className="whitespace-nowrap rounded-md bg-[#EEECE6] px-2 py-1 text-[11px] font-semibold text-[#5C6066]">Entregar {fechaCorta(`${d.fecha_compromiso}T12:00:00Z`)}</span>}
+            {d.fecha_compromiso && <span className="whitespace-nowrap rounded-md bg-[#F0ECE4] px-2 py-1 text-[11px] font-semibold text-[#6B6559]">Entregar {fechaCorta(`${d.fecha_compromiso}T12:00:00Z`)}</span>}
           </div>
-          <span className="text-xs text-[#5C6066]">Meta de compra: hasta <Monto cent={d.precio_unitario_cent} className="font-semibold text-[#16181B]" /> por boleto para no perder.</span>
+          <span className="text-xs text-[#6B6559]">Meta de compra: hasta <Monto cent={d.precio_unitario_cent} className="font-semibold text-[#1B1814]" /> por boleto para no perder.</span>
           {asignando?.compromiso.compromiso_id === d.compromiso_id ? (
             <div className="flex flex-col gap-1.5">
               {asignando.disponibles.length === 0 && <Aviso>No hay boletos disponibles en esta función. Registra primero la compra.</Aviso>}
@@ -483,16 +483,16 @@ function PorConseguir({ version, recargar, texto }: { version: number; recargar:
                       setAsignando({ ...asignando, elegidos: e });
                     }} />
                   <span className="flex-1">{lugar(b)}</span>
-                  <Monto cent={b.costo_cent} className="text-xs text-[#5C6066]" />
+                  <Monto cent={b.costo_cent} className="text-xs text-[#6B6559]" />
                 </label>
               ))}
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={asignar} disabled={asignando.elegidos.size === 0} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-40">Asignar {asignando.elegidos.size}</button>
-                <button onClick={() => setAsignando(null)} className="min-h-11 rounded-[10px] border border-[#DAD8D1] text-sm">Cancelar</button>
+                <button onClick={asignar} disabled={asignando.elegidos.size === 0} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-40">Asignar {asignando.elegidos.size}</button>
+                <button onClick={() => setAsignando(null)} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Cancelar</button>
               </div>
             </div>
           ) : (
-            <button onClick={() => abrir(d)} className="min-h-11 rounded-[10px] bg-[#0B6B50] text-sm font-semibold text-white">Asignar boletos</button>
+            <button onClick={() => abrir(d)} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white">Asignar boletos</button>
           )}
         </Tarjeta>
       ))}

@@ -146,15 +146,18 @@ export default function Inicio() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col pb-28">
       <header className="flex items-center justify-between px-4 pt-5 pb-3">
-        <div>
-          <p className="text-[13px] text-[#5C6066] first-letter:uppercase">{fechaLarga(hoyMty())}{actualizando && <span className="normal-case"> · actualizando…</span>}</p>
-          <h1 className="text-[26px] font-bold tracking-tight">Inicio</h1>
+        <div className="flex items-center gap-3">
+          <img src="/icono-192.png" alt="" width={40} height={40} className="h-10 w-10 rounded-xl" />
+          <div>
+          <p className="text-[13px] text-[#6B6559] first-letter:uppercase">{fechaLarga(hoyMty())}{actualizando && <span className="normal-case"> · actualizando…</span>}</p>
+          <h1 className="text-[24px] font-bold tracking-[-0.02em]">Inicio</h1>
+          </div>
         </div>
         <button
           onClick={alternarPrivado}
           aria-label="Modo privacidad"
           aria-pressed={privado}
-          className={`flex h-11 w-11 items-center justify-center rounded-full border border-[#DAD8D1] ${privado ? "bg-[#16181B] text-white" : "bg-white text-[#16181B]"}`}
+          className={`flex h-11 w-11 items-center justify-center rounded-full border border-[#DDD7CB] ${privado ? "bg-[#1B1814] text-white" : "bg-white text-[#1B1814]"}`}
         >
           {privado ? (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0122 12a17 17 0 01-3 3.6M6.6 6.6A17 17 0 002 12s3.6 6 10 6a9.6 9.6 0 004.4-1" /></svg>
@@ -178,24 +181,24 @@ export default function Inicio() {
                 <Aviso tono="alerta">Arranque 2027: todo lo que registres en diciembre cuenta el 1 de enero de 2027.</Aviso>
               )}
 
-              <section className="flex flex-col gap-3.5 rounded-[18px] bg-[#16181B] p-[18px] text-white">
+              <section className="flex flex-col gap-3.5 rounded-[20px] border border-[#E7E2D8] bg-white p-[18px]">
                 <div className="flex flex-col gap-1">
-                  <span className="text-[13px] text-[#B9BCC2]">Resultado global {anio} · criterio de recuperación</span>
-                  <Monto cent={a.resultado_cent} className={`text-[38px] font-bold tracking-tight ${a.resultado_cent >= 0 ? "text-[#7FE0BC]" : "text-[#FF9C8F]"}`} />
-                  <span className="text-[13px] text-[#B9BCC2]">
+                  <span className="text-[13px] font-medium text-[#6B6559]">Resultado global {anio} · criterio de recuperación</span>
+                  <Monto cent={a.resultado_cent} className={`text-[38px] font-bold leading-tight tracking-[-0.03em] ${a.resultado_cent >= 0 ? "text-[#1B1814]" : "text-[#A3232A]"}`} />
+                  <span className="text-[13px] text-[#6B6559]">
                     Ventas <Monto cent={a.ventas_cent} /> − Inversión <Monto cent={a.inversion_cent} /> − Gastos <Monto cent={a.gastos_cent} />
                   </span>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <div className="flex justify-between text-[13px] font-semibold">
                     <span>Recuperación de inversión</span>
-                    <span className="num privado">{a.recuperacion_pct == null ? "No aplica" : `${a.recuperacion_pct}%`}</span>
+                    <span className={`num privado rounded-full px-2 py-0.5 text-xs ${pct >= 100 ? "bg-[#EAF3EE] text-[#2F6B45]" : "bg-[#F6ECE6] text-[#8A4426]"}`}>{a.recuperacion_pct == null ? "No aplica" : `${a.recuperacion_pct}%`}</span>
                   </div>
-                  <div className="flex h-2.5 overflow-hidden rounded-full bg-[#33363B]" aria-hidden="true">
-                    <div className="bg-white" style={{ width: `${Math.min(100, pct > 100 ? (100 / pct) * 100 : pct)}%` }} />
-                    {pct > 100 && <div className="bg-[#7FE0BC]" style={{ width: `${100 - (100 / pct) * 100}%` }} />}
+                  <div className="flex h-1.5 gap-[3px] overflow-hidden rounded-full bg-[#F0ECE4]" aria-hidden="true">
+                    <div className="rounded-full bg-[#A95435]" style={{ width: `${Math.min(100, pct > 100 ? (100 / pct) * 100 : pct)}%` }} />
+                    {pct > 100 && <div className="rounded-full bg-[#2F6B45]" style={{ width: `${100 - (100 / pct) * 100}%` }} />}
                   </div>
-                  <span className="text-xs text-[#B9BCC2]">
+                  <span className="text-xs text-[#6B6559]">
                     {rec.estado === "no_aplica" && "Sin inversión registrada todavía."}
                     {rec.estado === "en_proceso" && <>Faltan <Monto cent={rec.faltaCent} /> para recuperar la inversión.</>}
                     {rec.estado === "recuperada" && "Inversión recuperada."}
@@ -207,14 +210,14 @@ export default function Inicio() {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <Tarjeta className="flex flex-col gap-1">
-                  <span className="text-xs text-[#5C6066]">Promedio diario del año</span>
+                  <span className="text-xs text-[#6B6559]">Promedio diario del año</span>
                   <Monto cent={a.promedio_diario_cent} className="text-[22px] font-bold" />
-                  <span className="text-[11px] text-[#5C6066]">Resultado ÷ {a.dias} {a.dias === 1 ? "día" : "días"}</span>
+                  <span className="text-[11px] text-[#6B6559]">Resultado ÷ {a.dias} {a.dias === 1 ? "día" : "días"}</span>
                 </Tarjeta>
                 <Tarjeta className="flex flex-col gap-1">
-                  <span className="text-xs text-[#5C6066]">Margen sobre ventas</span>
+                  <span className="text-xs text-[#6B6559]">Margen sobre ventas</span>
                   <span className="num privado text-[22px] font-bold">{a.margen_pct == null ? "No aplica" : `${a.margen_pct}%`}</span>
-                  <span className="text-[11px] text-[#5C6066]">Resultado ÷ ventas</span>
+                  <span className="text-[11px] text-[#6B6559]">Resultado ÷ ventas</span>
                 </Tarjeta>
               </div>
 
@@ -223,45 +226,45 @@ export default function Inicio() {
                   <h2 className="text-[15px] font-semibold first-letter:uppercase">
                     {new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${hoy}T00:00:00Z`))}
                   </h2>
-                  <span className="text-xs text-[#5C6066]">{Number(hoy.slice(8))} de {diasDelMes(anio, mes)} días</span>
+                  <span className="text-xs text-[#6B6559]">{Number(hoy.slice(8))} de {diasDelMes(anio, mes)} días</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#5C6066]">Margen realizado</span><Monto cent={datos.realizadoMes} className="text-base font-bold" /></div>
-                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#5C6066]">Promedio diario</span><Monto cent={Math.round(promMes)} className="text-base font-bold" /></div>
-                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#5C6066]">Cierre estimado</span><Monto cent={proyeccionMensual(promMes, anio, mes)} className="text-base font-bold text-[#5C6066]" /></div>
+                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#6B6559]">Margen realizado</span><Monto cent={datos.realizadoMes} className="text-base font-bold" /></div>
+                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#6B6559]">Promedio diario</span><Monto cent={Math.round(promMes)} className="text-base font-bold" /></div>
+                  <div className="flex flex-col gap-0.5"><span className="text-[11px] text-[#6B6559]">Cierre estimado</span><Monto cent={proyeccionMensual(promMes, anio, mes)} className="text-base font-bold text-[#6B6559]" /></div>
                 </div>
-                <span className="text-[11px] leading-snug text-[#5C6066]">
+                <span className="text-[11px] leading-snug text-[#6B6559]">
                   Ventas del mes menos el costo de esos boletos y los gastos. La inversión del mes no se resta aquí; ya cuenta en el resultado global.
                 </span>
               </Tarjeta>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <Link href="/inventario" className="flex flex-col gap-1 rounded-2xl bg-white p-3.5">
-                  <span className="text-xs text-[#5C6066]">Inventario sin vender</span>
+                <Link href="/inventario" className="flex flex-col gap-1 rounded-2xl bg-[#F6ECE6] p-3.5">
+                  <span className="text-xs font-semibold text-[#8A4426]">Inventario sin vender</span>
                   <Monto cent={datos.sinVenderCent} className="text-lg font-bold" />
-                  <span className="text-[11px] text-[#5C6066]">Costo · {datos.sinVenderN} boletos</span>
+                  <span className="text-[11px] text-[#6B5246]">Costo · {datos.sinVenderN} boletos</span>
                 </Link>
-                <Link href="/ventas?tab=conseguir" className="flex flex-col gap-1 rounded-2xl bg-[#FFF4E8] p-3.5 text-[#8A3E06]">
-                  <span className="text-xs">Vendido por conseguir</span>
+                <Link href="/ventas?tab=conseguir" className="flex flex-col gap-1 rounded-2xl bg-[#FBF1DE] p-3.5">
+                  <span className="text-xs font-semibold text-[#8A5A0B]">Vendido por conseguir</span>
                   <Monto cent={datos.porConseguirCent} className="text-lg font-bold" />
-                  <span className="text-[11px]">Fuera del resultado · {datos.porConseguirN} boletos</span>
+                  <span className="text-[11px] text-[#6B5A3C]">Fuera del resultado · {datos.porConseguirN} boletos</span>
                 </Link>
-                <Link href="/ventas?tab=cobrar" className="flex flex-col gap-1 rounded-2xl bg-white p-3.5">
-                  <span className="text-xs text-[#5C6066]">Por cobrar</span>
+                <Link href="/ventas?tab=cobrar" className="flex flex-col gap-1 rounded-2xl bg-[#EAF3EE] p-3.5">
+                  <span className="text-xs font-semibold text-[#2F6B45]">Por cobrar</span>
                   <Monto cent={datos.porCobrarCent} className="text-lg font-bold" />
-                  <span className="text-[11px] text-[#5C6066]">{datos.porCobrarN} {datos.porCobrarN === 1 ? "venta" : "ventas"}</span>
+                  <span className="text-[11px] text-[#4F5B53]">{datos.porCobrarN} {datos.porCobrarN === 1 ? "venta" : "ventas"}</span>
                 </Link>
-                <div className="flex flex-col gap-1 rounded-2xl bg-white p-3.5">
-                  <span className="text-xs text-[#5C6066]">Gastos del año</span>
+                <Link href="/gastos" className="flex flex-col gap-1 rounded-2xl bg-[#FBECEC] p-3.5">
+                  <span className="text-xs font-semibold text-[#A3232A]">Gastos del año</span>
                   <Monto cent={a.gastos_cent} className="text-lg font-bold" />
-                  <span className="text-[11px] text-[#5C6066]">Recargas y otros</span>
-                </div>
+                  <span className="text-[11px] text-[#6B4E4E]">Recargas y otros</span>
+                </Link>
               </div>
 
               <Tarjeta className="flex flex-col py-1.5">
                 <h2 className="mt-2 mb-1 text-[15px] font-semibold">Pendientes</h2>
                 {datos.porEntregar.n === 0 && datos.apartadosRevision === 0 && datos.cobrosVencidos === 0 && datos.porCerrar.length === 0 && datos.recargas.length === 0 && datos.pagosTarjeta.length === 0 && diasRespaldo !== null && diasRespaldo < 7 && (
-                  <p className="py-2.5 text-sm text-[#5C6066]">Nada pendiente por ahora.</p>
+                  <p className="py-2.5 text-sm text-[#6B6559]">Nada pendiente por ahora.</p>
                 )}
                 {datos.porEntregar.n > 0 && (
                   <Pendiente href="/ventas?tab=entregar" alerta titulo={`${datos.porEntregar.n} ${datos.porEntregar.n === 1 ? "venta" : "ventas"} por entregar`}
@@ -306,12 +309,13 @@ function fechaCortaISO(f: string) {
 
 function Pendiente({ href, titulo, detalle, alerta }: { href: string; titulo: string; detalle?: string; alerta?: boolean }) {
   return (
-    <Link href={href} className="flex items-center gap-2.5 border-b border-[#EEECE6] py-2.5 last:border-0">
-      <span className={`h-2 w-2 shrink-0 rounded-full ${alerta ? "bg-[#C2570C]" : "bg-[#5C6066]"}`} />
+    <Link href={href} className="flex items-center gap-2.5 border-b border-[#F0ECE4] py-2.5 last:border-0">
+      <span className={`h-2 w-2 shrink-0 rounded-full ${alerta ? "bg-[#B3262B]" : "bg-[#E3A73B]"}`} />
       <span className="flex flex-1 flex-col gap-0.5">
-        <span className="text-sm font-semibold">{titulo}</span>
-        {detalle && <span className="text-xs text-[#5C6066]">{detalle}</span>}
+        <span className="text-sm font-medium">{titulo}</span>
+        {detalle && <span className="text-xs text-[#6B6559]">{detalle}</span>}
       </span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9A9387" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
     </Link>
   );
 }

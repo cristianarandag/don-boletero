@@ -14,10 +14,10 @@ type Cuenta = {
 };
 
 const CODIGOS: Record<string, { texto: string; clase: string }> = {
-  normal: { texto: "Recibe códigos", clase: "bg-[#E6F4EE] text-[#084D3A]" },
-  intermitente: { texto: "Intermitente", clase: "bg-[#FFF4E8] text-[#8A3E06]" },
+  normal: { texto: "Recibe códigos", clase: "bg-[#EAF3EE] text-[#084D3A]" },
+  intermitente: { texto: "Intermitente", clase: "bg-[#FBF1DE] text-[#8A5A0B]" },
   no_recibe: { texto: "No recibe códigos", clase: "bg-[#FDECEC] text-[#8A1C1C]" },
-  pendiente_prueba: { texto: "Pendiente de prueba", clase: "bg-[#EEECE6] text-[#5C6066]" },
+  pendiente_prueba: { texto: "Pendiente de prueba", clase: "bg-[#F0ECE4] text-[#6B6559]" },
 };
 
 const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -57,7 +57,7 @@ export default function Cuentas() {
     <Pantalla titulo="Cuentas" cerrarA="/mas">
       <div className="flex gap-2">
         <input aria-label="Buscar cuenta" placeholder="Busca por correo, plataforma o teléfono" className={claseInput} value={texto} onChange={(e) => setTexto(e.target.value)} />
-        <button onClick={() => setNuevoCorreo(!nuevoCorreo)} className="min-h-12 shrink-0 rounded-xl bg-[#16181B] px-3 text-sm font-semibold text-white">+ Correo</button>
+        <button onClick={() => setNuevoCorreo(!nuevoCorreo)} className="min-h-12 shrink-0 rounded-xl bg-[#1B1814] px-3 text-sm font-semibold text-white">+ Correo</button>
       </div>
       {nuevoCorreo && <AgregarPlataformas onListo={() => { setNuevoCorreo(false); setVersion((v) => v + 1); }} onCancelar={() => setNuevoCorreo(false)} />}
       <div className="flex flex-wrap gap-1.5">
@@ -68,7 +68,7 @@ export default function Cuentas() {
       {sinTelefono > 0 && filtro !== "sinTelefono" && (
         <Aviso tono="alerta">{sinTelefono} {sinTelefono === 1 ? "cuenta no tiene" : "cuentas no tienen"} teléfono ligado. Abre el correo, toca la plataforma y elige su número.</Aviso>
       )}
-      <span className="text-[11px] text-[#5C6066]">Cada correo muestra en qué plataformas lo tienes. Nunca se guardan contraseñas ni códigos.</span>
+      <span className="text-[11px] text-[#6B6559]">Cada correo muestra en qué plataformas lo tienes. Nunca se guardan contraseñas ni códigos.</span>
       {error && <Aviso tono="error">{error}</Aviso>}
       {!cuentas && !error && <Cargando />}
       {cuentas && visibles.length === 0 && <Aviso>{cuentas.length === 0 ? "Todavía no hay cuentas." : "Ninguna cuenta coincide."}</Aviso>}
@@ -79,13 +79,13 @@ export default function Cuentas() {
             <button onClick={() => setAbierto(abierto === g.clave ? null : g.clave)} aria-expanded={abierto === g.clave} className="flex flex-col gap-1.5 text-left">
               <div className="flex items-start justify-between gap-2">
                 <span className="min-w-0 truncate text-[15px] font-semibold">{g.correo}</span>
-                <span className="shrink-0 text-xs text-[#5C6066]">{disp} disp.</span>
+                <span className="shrink-0 text-xs text-[#6B6559]">{disp} disp.</span>
               </div>
               <div className="flex flex-wrap gap-1">
                 {g.cuentas.map((c) => {
                   const cod = CODIGOS[c.estado_codigos] ?? CODIGOS.pendiente_prueba;
                   return (
-                    <span key={c.id} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${c.estado !== "activa" ? "bg-[#EEECE6] text-[#5C6066] line-through" : cod.clase}`}>
+                    <span key={c.id} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${c.estado !== "activa" ? "bg-[#F0ECE4] text-[#6B6559] line-through" : cod.clase}`}>
                       {c.plataforma}{!c.linea_id ? " · sin tel." : ""}
                     </span>
                   );
@@ -93,15 +93,15 @@ export default function Cuentas() {
               </div>
             </button>
             {abierto === g.clave && (
-              <div className="flex flex-col gap-2 border-t border-[#EEECE6] pt-2">
+              <div className="flex flex-col gap-2 border-t border-[#F0ECE4] pt-2">
                 {g.cuentas.map((c) => {
                   const cod = CODIGOS[c.estado_codigos] ?? CODIGOS.pendiente_prueba;
                   return (
-                    <div key={c.id} className="flex flex-col gap-2 rounded-xl bg-[#F4F3EF] p-2.5">
+                    <div key={c.id} className="flex flex-col gap-2 rounded-xl bg-[#F7F5F0] p-2.5">
                       <button onClick={() => setCuentaAbierta(cuentaAbierta === c.id ? null : c.id)} aria-expanded={cuentaAbierta === c.id} className="flex items-start justify-between gap-2 text-left">
                         <span className="flex flex-col gap-0.5">
                           <span className="text-sm font-semibold">{c.plataforma}{c.estado !== "activa" ? ` · ${c.estado}` : ""}</span>
-                          <span className="text-xs text-[#5C6066]">
+                          <span className="text-xs text-[#6B6559]">
                             {c.linea ? `Tel. ${c.linea}` : "Sin teléfono"} · {c.disponibles} disp.{c.apartados ? ` · ${c.apartados} apart.` : ""}
                             {c.ultima_prueba ? ` · probada ${fechaCorta(`${c.ultima_prueba}T12:00:00Z`)}` : ""}
                           </span>
@@ -171,17 +171,17 @@ function AgregarPlataformas({ correo, correoId, yaTiene = [], telefonoSugerido =
 
   if (!abierto) {
     return plataformas.length > 0
-      ? <button onClick={() => setAbierto(true)} className="min-h-9 self-start text-xs font-semibold text-[#0B6B50]">+ Agregar otra plataforma a este correo</button>
+      ? <button onClick={() => setAbierto(true)} className="min-h-9 self-start text-xs font-semibold text-[#B3262B]">+ Agregar otra plataforma a este correo</button>
       : null;
   }
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-[#DAD8D1] bg-white p-2.5">
+    <div className="flex flex-col gap-2.5 rounded-xl border border-[#DDD7CB] bg-white p-2.5">
       <span className="text-[13px] font-semibold">{correoId ? `Agregar plataformas a ${correo}` : "Correo nuevo"}</span>
       {!correoId && (
         <CampoCorreo aria-label="Correo" placeholder="correo@ejemplo.com" valor={email} onCambio={setEmail} />
       )}
-      <span className="text-xs text-[#5C6066]">¿En qué plataformas tienes cuenta con este correo?</span>
+      <span className="text-xs text-[#6B6559]">¿En qué plataformas tienes cuenta con este correo?</span>
       <div className="flex flex-wrap gap-1.5">
         {plataformas.map((p) => (
           <Chip key={p.id} activo={elegidas.has(p.id)} onClick={() => { const s = new Set(elegidas); if (s.has(p.id)) s.delete(p.id); else s.add(p.id); setElegidas(s); }}>{p.nombre}</Chip>
@@ -190,11 +190,11 @@ function AgregarPlataformas({ correo, correoId, yaTiene = [], telefonoSugerido =
       <Campo etiqueta="Teléfono de estas cuentas" id={`np-${correoId ?? "nuevo"}`}>
         <SelectorLinea id={`np-${correoId ?? "nuevo"}`} valor={lineaId} onCambio={setLineaId} plataformaId={[...elegidas][0] ?? ""} />
       </Campo>
-      <span className="text-[11px] text-[#5C6066]">Si alguna plataforma usa otro número, cámbialo después en esa plataforma.</span>
+      <span className="text-[11px] text-[#6B6559]">Si alguna plataforma usa otro número, cámbialo después en esa plataforma.</span>
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => { setAbierto(false); onCancelar?.(); }} className="min-h-11 rounded-xl border border-[#DAD8D1] text-sm">Cancelar</button>
-        <button onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white disabled:opacity-50">Guardar</button>
+        <button onClick={() => { setAbierto(false); onCancelar?.(); }} className="min-h-11 rounded-xl border border-[#DDD7CB] text-sm">Cancelar</button>
+        <button onClick={guardar} disabled={guardando} className="min-h-11 rounded-xl bg-[#B3262B] text-sm font-semibold text-white disabled:opacity-50">Guardar</button>
       </div>
     </div>
   );
@@ -234,12 +234,12 @@ function Ficha({ c, onCambio }: { c: Cuenta; onCambio: () => void }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 border-t border-[#EEECE6] pt-2.5">
+    <div className="flex flex-col gap-3 border-t border-[#F0ECE4] pt-2.5">
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-[#5C6066]">Prueba de códigos de hoy</span>
+        <span className="text-xs font-semibold text-[#6B6559]">Prueba de códigos de hoy</span>
         <div className="grid grid-cols-3 gap-1.5">
-          <button onClick={() => probar("normal")} className="min-h-10 rounded-lg bg-[#E6F4EE] text-xs font-semibold text-[#084D3A]">Llegó</button>
-          <button onClick={() => probar("intermitente")} className="min-h-10 rounded-lg bg-[#FFF4E8] text-xs font-semibold text-[#8A3E06]">Tardó / a veces</button>
+          <button onClick={() => probar("normal")} className="min-h-10 rounded-lg bg-[#EAF3EE] text-xs font-semibold text-[#084D3A]">Llegó</button>
+          <button onClick={() => probar("intermitente")} className="min-h-10 rounded-lg bg-[#FBF1DE] text-xs font-semibold text-[#8A5A0B]">Tardó / a veces</button>
           <button onClick={() => probar("no_recibe")} className="min-h-10 rounded-lg bg-[#FDECEC] text-xs font-semibold text-[#8A1C1C]">No llegó</button>
         </div>
       </div>
@@ -257,10 +257,10 @@ function Ficha({ c, onCambio }: { c: Cuenta; onCambio: () => void }) {
         <input id={`ci-${c.id}`} className={claseInput} value={identificador} onChange={(e) => setIdentificador(e.target.value)} />
       </Campo>
       {error && <Aviso tono="error">{error}</Aviso>}
-      <button onClick={guardar} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white">Guardar cambios</button>
+      <button onClick={guardar} className="min-h-11 rounded-xl bg-[#B3262B] text-sm font-semibold text-white">Guardar cambios</button>
       {historial.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C6066]">Historial de pruebas</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6559]">Historial de pruebas</span>
           {historial.map((h) => (
             <span key={h.id} className="text-xs">
               {fechaCorta(`${h.fecha}T12:00:00Z`)} · {CODIGOS[h.estado_codigos]?.texto ?? h.estado_codigos}{h.nota ? ` · ${h.nota}` : ""}

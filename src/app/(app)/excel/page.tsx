@@ -11,9 +11,9 @@ type Resultado = { fila: number; estado: "nueva" | "duplicada" | "error" | "impo
 type Renglon = Leida & { revision?: Resultado };
 
 const ETIQUETA: Record<string, { texto: string; clase: string }> = {
-  nueva: { texto: "Nueva", clase: "bg-[#E6F4EE] text-[#084D3A]" },
-  importada: { texto: "Importada", clase: "bg-[#E6F4EE] text-[#084D3A]" },
-  duplicada: { texto: "Ya existe", clase: "bg-[#EEECE6] text-[#3D4045]" },
+  nueva: { texto: "Nueva", clase: "bg-[#EAF3EE] text-[#084D3A]" },
+  importada: { texto: "Importada", clase: "bg-[#EAF3EE] text-[#084D3A]" },
+  duplicada: { texto: "Ya existe", clase: "bg-[#F0ECE4] text-[#3D4045]" },
   error: { texto: "Error", clase: "bg-[#FDECEC] text-[#8A1C1C]" },
 };
 
@@ -89,11 +89,11 @@ export default function Excel() {
     <Pantalla titulo="Excel" cerrarA="/mas">
       <Tarjeta className="flex flex-col gap-2">
         <span className="text-sm font-semibold">Exportar</span>
-        <span className="text-[13px] leading-relaxed text-[#5C6066]">
+        <span className="text-[13px] leading-relaxed text-[#6B6559]">
           Un archivo con compras, ventas, inventario, resultados por evento, clientes, proveedores, cuentas por cobrar, tarjetas y gastos.
         </span>
         {avisoExport && <Aviso tono={avisoExport.tono}>{avisoExport.texto}</Aviso>}
-        <button onClick={exportar} disabled={!!exportando} className="min-h-12 rounded-xl bg-[#16181B] text-[15px] font-semibold text-white disabled:opacity-50">
+        <button onClick={exportar} disabled={!!exportando} className="min-h-12 rounded-xl bg-[#1B1814] text-[15px] font-semibold text-white disabled:opacity-50">
           {exportando ?? "Descargar Excel"}
         </button>
       </Tarjeta>
@@ -101,15 +101,15 @@ export default function Excel() {
       {puedeImportar && (
         <Tarjeta className="flex flex-col gap-2">
           <span className="text-sm font-semibold">Importar compras</span>
-          <span className="text-[13px] leading-relaxed text-[#5C6066]">
+          <span className="text-[13px] leading-relaxed text-[#6B6559]">
             Para cargar compras anteriores de golpe. Llena la plantilla (una fila por orden), súbela y revisa la vista previa antes de guardar. Las que ya existen no se duplican.
           </span>
           <div className="flex gap-2">
             <button onClick={() => descargarPlantilla().catch((e) => setError(e.message))}
-              className="min-h-12 flex-1 rounded-xl border border-[#DAD8D1] bg-white text-[15px] font-semibold">
+              className="min-h-12 flex-1 rounded-xl border border-[#DDD7CB] bg-white text-[15px] font-semibold">
               Plantilla
             </button>
-            <label className={`flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl bg-[#0B6B50] text-[15px] font-semibold text-white ${trabajando ? "pointer-events-none opacity-50" : ""}`}>
+            <label className={`flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl bg-[#B3262B] text-[15px] font-semibold text-white ${trabajando ? "pointer-events-none opacity-50" : ""}`}>
               Subir archivo
               <input ref={entrada} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only"
                 onChange={(e) => elegir(e.target.files?.[0])} />
@@ -126,15 +126,15 @@ export default function Excel() {
           <Tarjeta className="flex flex-col gap-2">
             <span className="truncate text-sm font-semibold">{archivo}</span>
             <div className="grid grid-cols-3 gap-2 text-center">
-              {[["Nuevas", cuenta("nueva") + cuenta("importada"), "text-[#0B6B50]"], ["Ya existen", cuenta("duplicada"), "text-[#3D4045]"], ["Con error", cuenta("error"), "text-[#8A1C1C]"]].map(([t, n, c]) => (
-                <div key={t as string} className="rounded-xl bg-[#F4F3EF] py-2">
+              {[["Nuevas", cuenta("nueva") + cuenta("importada"), "text-[#2F6B45]"], ["Ya existen", cuenta("duplicada"), "text-[#3D4045]"], ["Con error", cuenta("error"), "text-[#8A1C1C]"]].map(([t, n, c]) => (
+                <div key={t as string} className="rounded-xl bg-[#F7F5F0] py-2">
                   <div className={`text-xl font-bold ${c}`}>{n as number}</div>
-                  <div className="text-xs text-[#5C6066]">{t as string}</div>
+                  <div className="text-xs text-[#6B6559]">{t as string}</div>
                 </div>
               ))}
             </div>
             {nuevas.length > 0 && !hecho && (
-              <button onClick={importar} disabled={!!trabajando} className="min-h-12 rounded-xl bg-[#0B6B50] text-[15px] font-semibold text-white disabled:opacity-50">
+              <button onClick={importar} disabled={!!trabajando} className="min-h-12 rounded-xl bg-[#B3262B] text-[15px] font-semibold text-white disabled:opacity-50">
                 Importar {nuevas.length} {nuevas.length === 1 ? "compra" : "compras"} · {formatoMXN(totalNuevas)}
               </button>
             )}
@@ -146,24 +146,24 @@ export default function Excel() {
               const estado = r.revision?.estado ?? "error";
               const d = r.datos;
               return (
-                <div key={r.renglon} className="flex flex-col gap-0.5 border-b border-[#EEECE6] py-2.5 last:border-0">
+                <div key={r.renglon} className="flex flex-col gap-0.5 border-b border-[#F0ECE4] py-2.5 last:border-0">
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate text-[14px] font-semibold">
-                      <span className="font-normal text-[#5C6066]">Fila {r.renglon} · </span>{d?.evento ?? r.texto ?? "—"}
+                      <span className="font-normal text-[#6B6559]">Fila {r.renglon} · </span>{d?.evento ?? r.texto ?? "—"}
                     </span>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ETIQUETA[estado].clase}`}>
                       {estado === "importada" && r.revision?.folio ? r.revision.folio : ETIQUETA[estado].texto}
                     </span>
                   </div>
                   {d && (
-                    <span className="text-xs text-[#5C6066]">
+                    <span className="text-xs text-[#6B6559]">
                       {d.plataforma}{d.folio ? ` · ${d.folio}` : ""} · {[d.seccion, d.fila && `fila ${d.fila}`].filter(Boolean).join(" ")}
                       {d.asientos ? ` · ${d.asientos.length > 6 ? `${d.asientos[0]}–${d.asientos[d.asientos.length - 1]}` : d.asientos.join(", ")}` : ""}
                       {` · ${d.asientos?.length ?? d.cantidad} bol. · ${formatoMXN(d.costo_total_cent)}`}
                     </span>
                   )}
                   {(r.error || r.revision?.mensaje) && (
-                    <span className={`text-xs ${estado === "error" ? "text-[#8A1C1C]" : estado === "duplicada" ? "text-[#3D4045]" : "text-[#8A3E06]"}`}>
+                    <span className={`text-xs ${estado === "error" ? "text-[#8A1C1C]" : estado === "duplicada" ? "text-[#3D4045]" : "text-[#8A5A0B]"}`}>
                       {r.error ?? r.revision?.mensaje}
                     </span>
                   )}

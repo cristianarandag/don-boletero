@@ -69,21 +69,21 @@ export default function Tarjetas() {
             <div className="flex items-start justify-between gap-2">
               <span className="flex flex-col gap-0.5">
                 <span className="text-[15px] font-semibold">{t.alias} ·· {t.ultimos_4}</span>
-                <span className="text-xs text-[#5C6066]">
+                <span className="text-xs text-[#6B6559]">
                   {t.banco}{t.dia_corte ? ` · corte día ${t.dia_corte}` : " · sin día de corte"}{t.dia_limite ? ` · paga día ${t.dia_limite}` : ""}
                 </span>
               </span>
-              <span className="flex flex-col items-end gap-0.5 text-xs text-[#5C6066]">
+              <span className="flex flex-col items-end gap-0.5 text-xs text-[#6B6559]">
                 <span>Por pagar</span>
-                <Monto cent={pendienteCent} className="text-sm font-bold text-[#16181B]" />
+                <Monto cent={pendienteCent} className="text-sm font-bold text-[#1B1814]" />
               </span>
             </div>
             {t.limite_cent ? (
               <div className="flex flex-col gap-1">
-                <div className="h-2 overflow-hidden rounded-full bg-[#EEECE6]" aria-hidden="true">
-                  <div className={pendienteCent > t.limite_cent * 0.8 ? "h-full bg-[#C2570C]" : "h-full bg-[#0B6B50]"} style={{ width: `${Math.min(100, (pendienteCent / t.limite_cent) * 100)}%` }} />
+                <div className="h-2 overflow-hidden rounded-full bg-[#F0ECE4]" aria-hidden="true">
+                  <div className={pendienteCent > t.limite_cent * 0.8 ? "h-full bg-[#E3A73B]" : "h-full bg-[#2F6B45]"} style={{ width: `${Math.min(100, (pendienteCent / t.limite_cent) * 100)}%` }} />
                 </div>
-                <span className="text-[11px] text-[#5C6066]">Usado <Monto cent={pendienteCent} /> de <Monto cent={t.limite_cent} /></span>
+                <span className="text-[11px] text-[#6B6559]">Usado <Monto cent={pendienteCent} /> de <Monto cent={t.limite_cent} /></span>
               </div>
             ) : null}
 
@@ -93,21 +93,21 @@ export default function Tarjetas() {
               const abierto = p.corte >= hoyMty();
               const dias = p.pago ? diasHasta(`${p.pago}T12:00:00`) : null;
               return (
-                <div key={p.corte} className="flex items-center justify-between gap-2 border-t border-[#EEECE6] pt-2">
+                <div key={p.corte} className="flex items-center justify-between gap-2 border-t border-[#F0ECE4] pt-2">
                   <span className="flex flex-col gap-0.5">
                     <span className="text-[13px] font-semibold">Corte {corta(p.corte)}{abierto ? " · en curso" : ""}</span>
-                    <span className="text-xs text-[#5C6066]">
+                    <span className="text-xs text-[#6B6559]">
                       {p.compras} {p.compras === 1 ? "compra" : "compras"}{p.pago ? ` · paga a más tardar ${corta(p.pago)}` : ""}
                     </span>
                   </span>
                   <span className="flex flex-col items-end gap-1">
                     <Monto cent={p.totalCent} className="text-sm font-semibold" />
                     {pagado ? (
-                      <span className="rounded-md bg-[#E6F4EE] px-1.5 py-0.5 text-[11px] font-semibold text-[#084D3A]">Pagado {corta(pagado.pagado_en)}</span>
+                      <span className="rounded-md bg-[#EAF3EE] px-1.5 py-0.5 text-[11px] font-semibold text-[#084D3A]">Pagado {corta(pagado.pagado_en)}</span>
                     ) : abierto ? (
-                      <span className="text-[11px] text-[#5C6066]">Aún no corta</span>
+                      <span className="text-[11px] text-[#6B6559]">Aún no corta</span>
                     ) : (
-                      <button onClick={() => marcarPagado(t, p)} className={`rounded-md px-2 py-1 text-[11px] font-semibold ${dias != null && dias < 0 ? "bg-[#FDECEC] text-[#8A1C1C]" : dias != null && dias <= 7 ? "bg-[#FFF4E8] text-[#8A3E06]" : "bg-[#EEECE6] text-[#16181B]"}`}>
+                      <button onClick={() => marcarPagado(t, p)} className={`rounded-md px-2 py-1 text-[11px] font-semibold ${dias != null && dias < 0 ? "bg-[#FDECEC] text-[#8A1C1C]" : dias != null && dias <= 7 ? "bg-[#FBF1DE] text-[#8A5A0B]" : "bg-[#F0ECE4] text-[#1B1814]"}`}>
                         {dias != null && dias < 0 ? "Vencido · marcar pagado" : dias != null ? `Vence en ${dias} d · marcar pagado` : "Marcar pagado"}
                       </button>
                     )}
@@ -117,11 +117,11 @@ export default function Tarjetas() {
             })}
 
             {editando === t.id ? <EditarTarjeta t={t} onListo={() => { setEditando(null); setVersion((v) => v + 1); }} onCancelar={() => setEditando(null)} />
-              : <button onClick={() => setEditando(t.id)} className="min-h-9 self-start text-xs font-semibold text-[#0B6B50]">Editar corte, pago y límite</button>}
+              : <button onClick={() => setEditando(t.id)} className="min-h-9 self-start text-xs font-semibold text-[#B3262B]">Editar corte, pago y límite</button>}
           </Tarjeta>
         );
       })}
-      <button onClick={nueva} className="min-h-12 rounded-2xl border border-[#DAD8D1] bg-white text-[15px] font-semibold">+ Agregar tarjeta</button>
+      <button onClick={nueva} className="min-h-12 rounded-2xl border border-[#DDD7CB] bg-white text-[15px] font-semibold">+ Agregar tarjeta</button>
     </Pantalla>
   );
 }
@@ -143,7 +143,7 @@ function EditarTarjeta({ t, onListo, onCancelar }: { t: TarjetaFila; onListo: ()
     } catch (e) { setError((e as Error).message); }
   }
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-[#F4F3EF] p-2.5">
+    <div className="flex flex-col gap-2 rounded-xl bg-[#F7F5F0] p-2.5">
       <Campo etiqueta="Alias" id={`ta-${t.id}`}><input id={`ta-${t.id}`} className={claseInput} value={alias} onChange={(e) => setAlias(e.target.value)} /></Campo>
       <div className="grid grid-cols-3 gap-2">
         <Campo etiqueta="Día de corte" id={`tc-${t.id}`}><input id={`tc-${t.id}`} inputMode="numeric" className={claseInput} value={corte} onChange={(e) => setCorte(e.target.value.replace(/\D/g, ""))} /></Campo>
@@ -152,8 +152,8 @@ function EditarTarjeta({ t, onListo, onCancelar }: { t: TarjetaFila; onListo: ()
       </div>
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white text-sm">Cancelar</button>
-        <button onClick={guardar} className="min-h-11 rounded-xl bg-[#0B6B50] text-sm font-semibold text-white">Guardar</button>
+        <button onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DDD7CB] bg-white text-sm">Cancelar</button>
+        <button onClick={guardar} className="min-h-11 rounded-xl bg-[#B3262B] text-sm font-semibold text-white">Guardar</button>
       </div>
     </div>
   );

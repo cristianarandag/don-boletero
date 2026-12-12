@@ -170,9 +170,9 @@ export default function NuevaCompra() {
         <Aviso tono="bien">Compra {guardada}: {n} {n === 1 ? "boleto" : "boletos"} por {totalCent != null ? formatoMXN(totalCent) : ""}.</Aviso>
         <div className="flex flex-col gap-2">
           <BotonPrincipal onClick={otraDelMismoEvento}>Otra compra del mismo evento</BotonPrincipal>
-          <button type="button" onClick={() => setGuardada(null)} className="min-h-12 rounded-2xl border border-[#DAD8D1] bg-white text-[15px] font-semibold">Duplicar esta compra</button>
-          <button type="button" onClick={nuevaCompra} className="min-h-12 rounded-2xl border border-[#DAD8D1] bg-white text-[15px]">Nueva compra</button>
-          <Link href="/inventario" className="flex min-h-12 items-center justify-center text-[15px] font-semibold text-[#0B6B50]">Ver inventario</Link>
+          <button type="button" onClick={() => setGuardada(null)} className="min-h-12 rounded-2xl border border-[#DDD7CB] bg-white text-[15px] font-semibold">Duplicar esta compra</button>
+          <button type="button" onClick={nuevaCompra} className="min-h-12 rounded-2xl border border-[#DDD7CB] bg-white text-[15px]">Nueva compra</button>
+          <Link href="/inventario" className="flex min-h-12 items-center justify-center text-[15px] font-semibold text-[#B3262B]">Ver inventario</Link>
         </div>
       </Pantalla>
     );
@@ -243,7 +243,7 @@ export default function NuevaCompra() {
             <SelectorLinea id="ligar-linea" valor={lineaALigar} onCambio={setLineaALigar} plataformaId={origen} />
           </Campo>
           {correoALigar.lineaSugerida && lineaALigar === correoALigar.lineaSugerida && (
-            <span className="text-[11px] text-[#5C6066]">Sugerimos el mismo teléfono que usa este correo en otra plataforma.</span>
+            <span className="text-[11px] text-[#6B6559]">Sugerimos el mismo teléfono que usa este correo en otra plataforma.</span>
           )}
         </Tarjeta>
       )}
@@ -281,7 +281,7 @@ export default function NuevaCompra() {
       </div>
 
       {!sinNumerar && (
-        <span className="-mt-2 text-[11px] text-[#5C6066]">
+        <span className="-mt-2 text-[11px] text-[#6B6559]">
           Asientos: un rango como 1-2 o 5-10, o separados por comas como 1,3,5.
           {asientos.trim() && (interpretarAsientos(asientos) ? ` Son ${interpretarAsientos(asientos)!.length} boletos.` : " No se entiende ese formato.")}
         </span>
@@ -290,11 +290,11 @@ export default function NuevaCompra() {
       {(secciones.length > 0 || filas.length > 0) && (
         <Tarjeta className="flex flex-col gap-2 py-2.5">
           {secciones.length > 0 && <>
-            <span className="text-[11px] text-[#5C6066]">Secciones guardadas en {funcion?.recinto}</span>
+            <span className="text-[11px] text-[#6B6559]">Secciones guardadas en {funcion?.recinto}</span>
             <div className="flex flex-wrap gap-1.5">{secciones.map((s) => <Chip key={s} activo={s === seccion} onClick={() => setSeccion(s)}>{s}</Chip>)}</div>
           </>}
           {filas.length > 0 && <>
-            <span className="text-[11px] text-[#5C6066]">Filas usadas en {seccion}</span>
+            <span className="text-[11px] text-[#6B6559]">Filas usadas en {seccion}</span>
             <div className="flex flex-wrap gap-1.5">{filas.map((f) => <Chip key={f} activo={f === fila} onClick={() => setFila(f)}>{f}</Chip>)}</div>
           </>}
         </Tarjeta>
@@ -306,33 +306,33 @@ export default function NuevaCompra() {
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <label htmlFor="costo" className="text-xs font-semibold text-[#5C6066]">Costo</label>
+          <label htmlFor="costo" className="text-xs font-semibold text-[#6B6559]">Costo</label>
           <div className="w-44"><Segmentado etiquetaAccesible="Tipo de costo" opciones={[{ valor: "total", texto: "Total" }, { valor: "unitario", texto: "Por boleto" }]} valor={modoCosto} onCambio={setModoCosto} /></div>
         </div>
         <div className="grid grid-cols-[2fr_1fr] gap-2">
           <input id="costo" inputMode="decimal" placeholder="$0.00" className={`${claseInput} num text-xl font-bold`} value={costo} onChange={(e) => setCosto(e.target.value)} />
           <input aria-label="Gastos directos" inputMode="decimal" placeholder="+ $0" className={`${claseInput} num`} value={gastos} onChange={(e) => setGastos(e.target.value)} />
         </div>
-        <span className="text-[11px] text-[#5C6066]">El segundo campo es para gastos directos de la compra (cargos de servicio, envío).</span>
+        <span className="text-[11px] text-[#6B6559]">El segundo campo es para gastos directos de la compra (cargos de servicio, envío).</span>
       </div>
 
       {reparto && totalCent != null && (
         <Tarjeta className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
             <span className="text-sm font-semibold">Se crearán {n} boletos</span>
-            <span className="text-xs font-semibold text-[#0B6B50]">Cuadra ✓</span>
+            <span className="text-xs font-semibold text-[#2F6B45]">Cuadra ✓</span>
           </div>
           {!sinNumerar && lista && n <= 24 && (
             <div className="grid grid-cols-3 gap-1.5">
               {lista.map((a, i) => (
-                <div key={a} className="flex flex-col gap-0.5 rounded-lg bg-[#F4F3EF] py-1.5 text-center">
+                <div key={a} className="flex flex-col gap-0.5 rounded-lg bg-[#F7F5F0] py-1.5 text-center">
                   <span className="text-[13px] font-bold">Asiento {a}</span>
-                  <span className="num text-xs text-[#5C6066]">{formatoMXN(reparto[i])}</span>
+                  <span className="num text-xs text-[#6B6559]">{formatoMXN(reparto[i])}</span>
                 </div>
               ))}
             </div>
           )}
-          <span className="num text-xs text-[#5C6066]">{resumenReparto(reparto)} = {formatoMXN(totalCent)}</span>
+          <span className="num text-xs text-[#6B6559]">{resumenReparto(reparto)} = {formatoMXN(totalCent)}</span>
         </Tarjeta>
       )}
 
@@ -362,7 +362,7 @@ export default function NuevaCompra() {
       <BotonPrincipal disabled={guardando} onClick={() => guardar("confirmada")}>
         {guardando ? "Guardando…" : `Guardar compra${totalCent != null ? ` · ${formatoMXN(totalCent)}` : ""}`}
       </BotonPrincipal>
-      <button type="button" disabled={guardando} onClick={() => guardar("borrador")} className="min-h-11 text-sm text-[#5C6066]">Guardar como borrador</button>
+      <button type="button" disabled={guardando} onClick={() => guardar("borrador")} className="min-h-11 text-sm text-[#6B6559]">Guardar como borrador</button>
     </Pantalla>
   );
 }
@@ -414,11 +414,11 @@ function AltaCuenta({ plataformaId, plataforma, onListo, onCancelar }: { platafo
         <SelectorLinea id="cuenta-linea" valor={lineaId} onCambio={setLineaId} plataformaId={plataformaId} />
       </Campo>
       <input aria-label="Identificador o nombre de la cuenta (opcional)" placeholder="Nombre o identificador (opcional)" className={claseInput} value={identificador} onChange={(e) => setIdentificador(e.target.value)} />
-      <span className="text-[11px] text-[#5C6066]">Nunca se guardan contraseñas ni códigos. El número queda en Líneas para sus recargas.</span>
+      <span className="text-[11px] text-[#6B6559]">Nunca se guardan contraseñas ni códigos. El número queda en Líneas para sus recargas.</span>
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DAD8D1] text-sm">Cancelar</button>
-        <button type="button" onClick={guardar} className="min-h-11 rounded-xl bg-[#16181B] text-sm font-semibold text-white">Guardar cuenta</button>
+        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DDD7CB] text-sm">Cancelar</button>
+        <button type="button" onClick={guardar} className="min-h-11 rounded-xl bg-[#1B1814] text-sm font-semibold text-white">Guardar cuenta</button>
       </div>
     </Tarjeta>
   );
@@ -444,11 +444,11 @@ function AltaTarjeta({ onListo, onCancelar }: { onListo: (id: string) => void; o
         <input aria-label="Banco" placeholder="Banco" className={claseInput} value={banco} onChange={(e) => setBanco(e.target.value)} />
       </div>
       <input aria-label="Últimos 4 dígitos" placeholder="Últimos 4 dígitos" inputMode="numeric" maxLength={4} className={claseInput} value={ultimos} onChange={(e) => setUltimos(e.target.value.replace(/\D/g, ""))} />
-      <span className="text-[11px] text-[#5C6066]">Día de corte y límite se completan después. No se guardan datos bancarios.</span>
+      <span className="text-[11px] text-[#6B6559]">Día de corte y límite se completan después. No se guardan datos bancarios.</span>
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DAD8D1] text-sm">Cancelar</button>
-        <button type="button" onClick={guardar} className="min-h-11 rounded-xl bg-[#16181B] text-sm font-semibold text-white">Guardar tarjeta</button>
+        <button type="button" onClick={onCancelar} className="min-h-11 rounded-xl border border-[#DDD7CB] text-sm">Cancelar</button>
+        <button type="button" onClick={guardar} className="min-h-11 rounded-xl bg-[#1B1814] text-sm font-semibold text-white">Guardar tarjeta</button>
       </div>
     </Tarjeta>
   );

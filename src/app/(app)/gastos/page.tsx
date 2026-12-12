@@ -82,7 +82,7 @@ export default function Gastos() {
           <input type="checkbox" className="h-5 w-5" checked={conEvento} onChange={(e) => setConEvento(e.target.checked)} /> Es de un evento en particular
         </label>
         {conEvento && <SelectorEvento valor={funcion} onCambio={setFuncion} />}
-        <span className="text-[11px] text-[#5C6066]">Las comisiones de plataforma no se capturan aquí: ya van descontadas en el precio neto de la venta. Las recargas se registran en Líneas.</span>
+        <span className="text-[11px] text-[#6B6559]">Las comisiones de plataforma no se capturan aquí: ya van descontadas en el precio neto de la venta. Las recargas se registran en Líneas.</span>
         {error && <Aviso tono="error">{error}</Aviso>}
         {aviso && <Aviso tono="bien">{aviso}</Aviso>}
         <BotonPrincipal onClick={guardar} disabled={guardando}>{guardando ? "Guardando…" : "Guardar gasto"}</BotonPrincipal>
@@ -90,7 +90,7 @@ export default function Gastos() {
 
       <div className="flex items-baseline justify-between">
         <span className="text-sm font-semibold">Este mes: <Monto cent={totalMes} /></span>
-        <label className="flex items-center gap-1.5 text-xs text-[#5C6066]">
+        <label className="flex items-center gap-1.5 text-xs text-[#6B6559]">
           <input type="checkbox" checked={verAnulados} onChange={(e) => setVerAnulados(e.target.checked)} /> Ver anulados
         </label>
       </div>
@@ -99,10 +99,10 @@ export default function Gastos() {
       {gastos && gastos.length > 0 && (
         <Tarjeta className="flex flex-col py-1">
           {gastos.map((g) => (
-            <div key={g.id} className={`flex items-center gap-2.5 border-b border-[#EEECE6] py-2.5 last:border-0 ${g.estado === "anulado" ? "opacity-50" : ""}`}>
+            <div key={g.id} className={`flex items-center gap-2.5 border-b border-[#F0ECE4] py-2.5 last:border-0 ${g.estado === "anulado" ? "opacity-50" : ""}`}>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className={`truncate text-sm font-semibold ${g.estado === "anulado" ? "line-through" : ""}`}>{g.descripcion ?? TIPOS[g.tipo]}</span>
-                <span className="truncate text-xs text-[#5C6066]">
+                <span className="truncate text-xs text-[#6B6559]">
                   {[TIPOS[g.tipo], fechaCorta(`${g.fecha_real}T12:00:00Z`), g.funciones?.eventos.nombre, g.lineas && `línea ${g.lineas.numero}`, g.estado === "anulado" && "anulado"].filter(Boolean).join(" · ")}
                 </span>
               </span>

@@ -33,9 +33,9 @@ export function TarjetaAvisos({ rol }: { rol: string }) {
     <Tarjeta className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold">Notificaciones</span>
-        {estado === "activos" && <span className="rounded-full bg-[#E6F4EE] px-2.5 py-1 text-xs font-semibold text-[#084D3A]">Activas</span>}
+        {estado === "activos" && <span className="rounded-full bg-[#EAF3EE] px-2.5 py-1 text-xs font-semibold text-[#084D3A]">Activas</span>}
       </div>
-      <span className="text-[13px] leading-relaxed text-[#5C6066]">
+      <span className="text-[13px] leading-relaxed text-[#6B6559]">
         {que ? `Te avisa en este dispositivo de ${que}.` : "Con tu rol no hay avisos por ahora."}
         {" "}Los de apartados llegan al momento; el resumen de cobros, recargas y tarjetas, una vez al día desde las 9.
       </span>
@@ -47,16 +47,16 @@ export function TarjetaAvisos({ rol }: { rol: string }) {
       {msg && <Aviso tono={msg.tono}>{msg.texto}</Aviso>}
       {estado === "apagados" && que && (
         <button disabled={ocupado} onClick={() => hacer(async () => { await activarAvisos(); return "Listo, este dispositivo recibirá avisos."; })}
-          className="min-h-12 rounded-xl bg-[#0B6B50] text-[15px] font-semibold text-white disabled:opacity-50">
+          className="min-h-12 rounded-xl bg-[#B3262B] text-[15px] font-semibold text-white disabled:opacity-50">
           {ocupado ? "Activando…" : "Activar avisos"}
         </button>
       )}
       {estado === "activos" && (
         <div className="flex gap-2">
           <button disabled={ocupado} onClick={() => hacer(probarAvisos)}
-            className="min-h-11 flex-1 rounded-xl bg-[#16181B] text-[15px] font-semibold text-white disabled:opacity-50">Probar</button>
+            className="min-h-11 flex-1 rounded-xl bg-[#1B1814] text-[15px] font-semibold text-white disabled:opacity-50">Probar</button>
           <button disabled={ocupado} onClick={() => hacer(async () => { await apagarAvisos(); return "Avisos apagados en este dispositivo."; })}
-            className="min-h-11 flex-1 rounded-xl border border-[#DAD8D1] bg-white text-[15px] font-semibold">Apagar</button>
+            className="min-h-11 flex-1 rounded-xl border border-[#DDD7CB] bg-white text-[15px] font-semibold">Apagar</button>
         </div>
       )}
     </Tarjeta>

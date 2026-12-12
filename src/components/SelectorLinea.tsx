@@ -58,10 +58,10 @@ export function SelectorLinea({ valor, onCambio, id, plataformaId, cuentaId }:
         <div className="flex gap-2">
           <input id={id} aria-label="Número de teléfono" type="tel" inputMode="numeric" placeholder="10 dígitos" className={claseInput} value={numero}
             onChange={(e) => setNumero(e.target.value)} autoFocus />
-          <button type="button" onClick={guardar} className="min-h-12 shrink-0 rounded-xl bg-[#16181B] px-3 text-sm font-semibold text-white">Usar</button>
+          <button type="button" onClick={guardar} className="min-h-12 shrink-0 rounded-xl bg-[#1B1814] px-3 text-sm font-semibold text-white">Usar</button>
         </div>
         {error && <span className="text-xs text-[#8A1C1C]">{error}</span>}
-        <button type="button" onClick={() => setNueva(false)} className="self-start text-xs text-[#5C6066]">Cancelar</button>
+        <button type="button" onClick={() => setNueva(false)} className="self-start text-xs text-[#6B6559]">Cancelar</button>
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/inter";
 import { RegistrarSW } from "@/components/RegistrarSW";
 import "./globals.css";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F4F3EF",
+  themeColor: "#F7F5F0",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

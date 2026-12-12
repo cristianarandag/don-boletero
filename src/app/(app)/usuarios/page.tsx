@@ -61,7 +61,7 @@ export default function Usuarios() {
       ))}
       <Tarjeta className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">¿Cómo entra alguien nuevo?</span>
-        <span className="text-[13px] leading-relaxed text-[#5C6066]">
+        <span className="text-[13px] leading-relaxed text-[#6B6559]">
           Pídele que abra la app y toque “Crear cuenta”. Aparecerá aquí como pendiente y no verá ningún dato hasta que lo apruebes.
         </span>
       </Tarjeta>
@@ -81,45 +81,45 @@ function FichaUsuario({ u, soyYo, ocupado, onGuardar }: {
     <Tarjeta className="flex flex-col gap-2.5">
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[15px] font-semibold">{u.nombre}{soyYo && <span className="font-normal text-[#5C6066]"> · tú</span>}</span>
-          <span className="truncate text-xs text-[#5C6066]">{u.correo ?? "Sin correo"}</span>
-          <span className="text-xs text-[#5C6066]">
+          <span className="truncate text-[15px] font-semibold">{u.nombre}{soyYo && <span className="font-normal text-[#6B6559]"> · tú</span>}</span>
+          <span className="truncate text-xs text-[#6B6559]">{u.correo ?? "Sin correo"}</span>
+          <span className="text-xs text-[#6B6559]">
             Alta {fechaCorta(u.creado_en)}{u.ultimo_acceso ? ` · último acceso ${fechaCorta(u.ultimo_acceso)}` : " · nunca ha entrado"}
           </span>
         </span>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${u.activo ? "bg-[#E6F4EE] text-[#084D3A]" : "bg-[#FFF4E8] text-[#8A3E06]"}`}>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${u.activo ? "bg-[#EAF3EE] text-[#084D3A]" : "bg-[#FBF1DE] text-[#8A5A0B]"}`}>
           {u.activo ? nombreRol(u.rol) : "Pendiente"}
         </span>
       </div>
 
       {soyYo ? (
-        <span className="text-xs text-[#5C6066]">No puedes cambiar tu propio rol ni desactivarte. Otro administrador tendría que hacerlo.</span>
+        <span className="text-xs text-[#6B6559]">No puedes cambiar tu propio rol ni desactivarte. Otro administrador tendría que hacerlo.</span>
       ) : (
         <>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-[#5C6066]">Rol</span>
+            <span className="text-xs font-semibold text-[#6B6559]">Rol</span>
             <select value={rol} onChange={(e) => setRol(e.target.value)} disabled={ocupado}
-              className="min-h-11 rounded-xl border border-[#DAD8D1] bg-white px-3 text-[15px]">
+              className="min-h-11 rounded-xl border border-[#DDD7CB] bg-white px-3 text-[15px]">
               {ROLES.map((r) => <option key={r.valor} value={r.valor}>{r.texto} — {r.detalle}</option>)}
             </select>
           </label>
           <div className="flex gap-2">
             {!u.activo && (
               <button disabled={ocupado} onClick={() => onGuardar(u, rol, true, `${u.nombre} aprobado como ${nombreRol(rol)}.`)}
-                className="min-h-11 flex-1 rounded-xl bg-[#0B6B50] text-[15px] font-semibold text-white disabled:opacity-50">
+                className="min-h-11 flex-1 rounded-xl bg-[#B3262B] text-[15px] font-semibold text-white disabled:opacity-50">
                 {ocupado ? "Guardando…" : "Aprobar"}
               </button>
             )}
             {u.activo && cambioRol && (
               <button disabled={ocupado} onClick={() => onGuardar(u, rol, true, `${u.nombre} ahora es ${nombreRol(rol)}.`)}
-                className="min-h-11 flex-1 rounded-xl bg-[#16181B] text-[15px] font-semibold text-white disabled:opacity-50">
+                className="min-h-11 flex-1 rounded-xl bg-[#1B1814] text-[15px] font-semibold text-white disabled:opacity-50">
                 {ocupado ? "Guardando…" : "Guardar rol"}
               </button>
             )}
             {u.activo && (
               <button disabled={ocupado}
                 onClick={() => { if (window.confirm(`¿Desactivar a ${u.nombre}? Dejará de ver datos hasta que lo vuelvas a aprobar.`)) onGuardar(u, u.rol, false, `${u.nombre} desactivado.`); }}
-                className="min-h-11 flex-1 rounded-xl border border-[#DAD8D1] bg-white text-[15px] font-semibold text-[#8A1C1C] disabled:opacity-50">
+                className="min-h-11 flex-1 rounded-xl border border-[#DDD7CB] bg-white text-[15px] font-semibold text-[#8A1C1C] disabled:opacity-50">
                 Desactivar
               </button>
             )}
