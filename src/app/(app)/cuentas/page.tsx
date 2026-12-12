@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CampoCorreo } from "@/components/CampoCorreo";
 import { consulta, db } from "@/lib/datos";
 import { fechaCorta, hoyMty } from "@/lib/fechas";
 import { Aviso, Campo, Cargando, Chip, Pantalla, Tarjeta, claseInput } from "@/components/ui";
@@ -178,8 +179,7 @@ function AgregarPlataformas({ correo, correoId, yaTiene = [], telefonoSugerido =
     <div className="flex flex-col gap-2.5 rounded-xl border border-[#DAD8D1] bg-white p-2.5">
       <span className="text-[13px] font-semibold">{correoId ? `Agregar plataformas a ${correo}` : "Correo nuevo"}</span>
       {!correoId && (
-        <input aria-label="Correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="correo@ejemplo.com"
-          className={claseInput} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <CampoCorreo aria-label="Correo" placeholder="correo@ejemplo.com" valor={email} onCambio={setEmail} />
       )}
       <span className="text-xs text-[#5C6066]">¿En qué plataformas tienes cuenta con este correo?</span>
       <div className="flex flex-wrap gap-1.5">

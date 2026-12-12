@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CampoCorreo } from "@/components/CampoCorreo";
 import { useEffect, useMemo, useState } from "react";
 import { consulta, db, rpc, type Funcion } from "@/lib/datos";
 import { hoyMty } from "@/lib/fechas";
@@ -395,18 +396,20 @@ function AltaCuenta({ plataformaId, plataforma, onListo, onCancelar }: { platafo
       onListo(c.id);
     } catch (e) { setError((e as Error).message); }
   }
+  // Si el correo ya existe en otra plataforma, sugiere el mismo teléfono.
+  async function sugerirTelefono(valor: string) {
+    if (lineaId || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(valor.trim())) return;
+    const c = await consulta(db().from("correos").select("cuentas_plataforma(linea_id)").eq("email", valor.trim().toLowerCase()).maybeSingle()).catch(() => null) as
+      { cuentas_plataforma: { linea_id: string | null }[] } | null;
+    const tel = c?.cuentas_plataforma.find((x) => x.linea_id)?.linea_id;
+    if (tel) setLineaId(tel);
+  }
+
   return (
     <Tarjeta className="flex flex-col gap-2.5">
       <span className="text-sm font-semibold">Cuenta nueva de {plataforma}</span>
-      <input aria-label="Correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="correo@ejemplo.com" className={claseInput} value={email} onChange={(e) => setEmail(e.target.value)}
-        onBlur={async () => {
-          // Si el correo ya existe en otra plataforma, sugiere el mismo teléfono.
-          if (lineaId || !email.includes("@")) return;
-          const c = await consulta(db().from("correos").select("cuentas_plataforma(linea_id)").eq("email", email.trim().toLowerCase()).maybeSingle()).catch(() => null) as
-            { cuentas_plataforma: { linea_id: string | null }[] } | null;
-          const tel = c?.cuentas_plataforma.find((x) => x.linea_id)?.linea_id;
-          if (tel) setLineaId(tel);
-        }} />
+      <CampoCorreo aria-label="Correo" placeholder="correo@ejemplo.com" valor={email} onCambio={setEmail}
+        onElegir={sugerirTelefono} onBlur={() => sugerirTelefono(email)} />
       <Campo etiqueta="Teléfono ligado a la cuenta" id="cuenta-linea">
         <SelectorLinea id="cuenta-linea" valor={lineaId} onCambio={setLineaId} plataformaId={plataformaId} />
       </Campo>

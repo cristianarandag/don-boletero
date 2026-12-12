@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { CampoCorreo } from "./CampoCorreo";
 import { consulta, db, rpc } from "@/lib/datos";
 import { hoyMty } from "@/lib/fechas";
 import { aCentavos, formatoMXN } from "@/lib/finanzas";
@@ -114,7 +115,7 @@ export function EditarVenta({ v, onListo, onCancelar }: { v: VentaEditable; onLi
         <div className="flex flex-col gap-2">
           <span className="text-xs font-semibold text-[#5C6066]">Comprador</span>
           <input aria-label="Nombre del comprador" placeholder="Nombre" className={claseInput} value={nombre} onChange={(e) => setNombre(e.target.value)} />
-          <input aria-label="Correo del comprador" placeholder="Correo" type="email" inputMode="email" autoCapitalize="none" className={claseInput} value={correo} onChange={(e) => setCorreo(e.target.value)} />
+          <CampoCorreo aria-label="Correo del comprador" placeholder="Correo" valor={correo} onCambio={setCorreo} />
           <input aria-label="Teléfono del comprador" placeholder="Teléfono" type="tel" inputMode="tel" className={claseInput} value={telefono} onChange={(e) => setTelefono(e.target.value)} />
         </div>
       ) : (

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CampoCorreo } from "@/components/CampoCorreo";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { consulta, db, rpc, type Funcion } from "@/lib/datos";
@@ -326,7 +327,7 @@ function VentaContenido() {
             {usarTelefono ? (
               <input aria-label="Teléfono del comprador" placeholder="Teléfono del comprador" type="tel" inputMode="tel" className={claseInput} value={compradorDato} onChange={(e) => setCompradorDato(e.target.value)} autoComplete="off" />
             ) : (
-              <input aria-label="Correo del comprador" placeholder="Correo del comprador" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" className={claseInput} value={compradorDato} onChange={(e) => setCompradorDato(e.target.value)} autoComplete="off" />
+              <CampoCorreo aria-label="Correo del comprador" placeholder="Correo del comprador" valor={compradorDato} onCambio={setCompradorDato} />
             )}
             <button type="button" onClick={() => { setUsarTelefono(!usarTelefono); setCompradorDato(""); }} className="min-h-8 self-start text-xs font-semibold text-[#0B6B50]">
               {usarTelefono ? "Usar correo en lugar de teléfono" : "Usar teléfono en lugar de correo"}
