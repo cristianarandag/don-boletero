@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { RegistrarSW } from "@/components/RegistrarSW";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-MX" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">{children}<RegistrarSW /></body>
     </html>
   );
 }

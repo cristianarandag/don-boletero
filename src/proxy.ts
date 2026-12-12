@@ -20,9 +20,10 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims valida la sesión con la firma del token, sin viajar al servidor de Supabase
+  // en cada página (antes getUser hacía una consulta extra en cada navegación).
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   const enLogin = request.nextUrl.pathname.startsWith("/login");
   if (!user && !enLogin) {

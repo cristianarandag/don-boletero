@@ -32,42 +32,29 @@ type Datos = {
 };
 
 async function cargar(hoy: string): Promise<Datos> {
-  await rpc("revisar_apartados").catch(() => 0); // los vencidos pasan a revisión (requiere rol de ventas)
-  const [anual] = await rpc<Resumen[]>("resumen_financiero", { p_desde: inicioDeAnio(hoy), p_hasta: hoy });
-  const realizadoMes = await rpc<number>("margen_realizado", { p_desde: primeroDeMes(hoy), p_hasta: hoy });
-  const sinVenderCent = await rpc<number>("costo_inventario_sin_vender");
-  const { count: sinVenderN } = await db().from("boletos").select("id", { count: "exact", head: true })
-    .in("estado", ["disponible", "apartado", "no_vendido"]);
-  const porConseguir = await consulta(db().from("v_por_conseguir").select("faltan, monto_pendiente_cent"));
-  const porCobrar = await consulta(db().from("v_cuentas_por_cobrar").select("saldo_cent, dias_atraso"));
-  const porEntregar = await consulta(db().from("v_por_entregar")
-    .select("folio_interno, fecha_evento, boletos_por_entregar").order("fecha_evento"));
-  const porCerrar = await consulta(db().from("v_funciones_por_cerrar").select("funcion_id, evento, disponibles, costo_cent").order("fecha_hora"));
-  // Recargas que vencen en los próximos 2 días (o ya vencidas).
+  // Todo en paralelo: una sola espera en lugar de ~15 viajes seguidos al servidor.
   const limiteRecarga = new Date(Date.parse(`${hoyMty()}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
-  const recargas = await consulta(db().from("lineas").select("numero, proxima_recarga").eq("estado", "activa")
-    .lte("proxima_recarga", limiteRecarga).order("proxima_recarga")).catch(() => []) as { numero: string; proxima_recarga: string }[];
-  // Pagos de tarjeta no marcados que vencen en los próximos 7 días o ya vencieron.
-  const pagosTarjeta: Datos["pagosTarjeta"] = [];
-  try {
-    const tjs = await consulta(db().from("tarjetas").select("id, alias, dia_corte, dia_limite").not("dia_corte", "is", null).not("dia_limite", "is", null)) as
-      { id: string; alias: string; dia_corte: number; dia_limite: number }[];
-    if (tjs.length) {
-      const cs = await consulta(db().from("compras").select("tarjeta_id, fecha_real, costo_total_cent, gastos_directos_cent").in("tarjeta_id", tjs.map((t) => t.id)).eq("estado", "confirmada")) as
-        { tarjeta_id: string; fecha_real: string; costo_total_cent: number; gastos_directos_cent: number }[];
-      const ps = await consulta(db().from("tarjeta_pagos").select("tarjeta_id, fecha_corte")) as { tarjeta_id: string; fecha_corte: string }[];
-      const limitePago = new Date(Date.parse(`${hoyMty()}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
-      for (const t of tjs) {
-        const pers = periodos(cs.filter((c) => c.tarjeta_id === t.id).map((c) => ({ fecha_real: c.fecha_real, total_cent: c.costo_total_cent + c.gastos_directos_cent })), t.dia_corte, t.dia_limite);
-        for (const p of pers) {
-          if (p.pago && p.corte < hoyMty() && p.pago <= limitePago && !ps.some((x) => x.tarjeta_id === t.id && x.fecha_corte === p.corte)) {
-            pagosTarjeta.push({ alias: t.alias, pago: p.pago, totalCent: p.totalCent });
-          }
-        }
-      }
-    }
-  } catch { /* sin permiso o sin tarjetas */ }
-  const { count: apartadosRevision } = await db().from("apartados").select("id", { count: "exact", head: true }).eq("estado", "en_revision");
+  const [
+    [anual], realizadoMes, sinVenderCent, { count: sinVenderN }, porConseguir, porCobrar, porEntregar, porCerrar,
+    recargas, pagosTarjeta, apartadosRevision,
+  ] = await Promise.all([
+    rpc<Resumen[]>("resumen_financiero", { p_desde: inicioDeAnio(hoy), p_hasta: hoy }),
+    rpc<number>("margen_realizado", { p_desde: primeroDeMes(hoy), p_hasta: hoy }),
+    rpc<number>("costo_inventario_sin_vender"),
+    db().from("boletos").select("id", { count: "exact", head: true }).in("estado", ["disponible", "apartado", "no_vendido"]),
+    consulta(db().from("v_por_conseguir").select("faltan, monto_pendiente_cent")),
+    consulta(db().from("v_cuentas_por_cobrar").select("saldo_cent, dias_atraso")),
+    consulta(db().from("v_por_entregar").select("folio_interno, fecha_evento, boletos_por_entregar").order("fecha_evento")),
+    consulta(db().from("v_funciones_por_cerrar").select("funcion_id, evento, disponibles, costo_cent").order("fecha_hora")),
+    // Recargas que vencen en los próximos 2 días (o ya vencidas).
+    consulta(db().from("lineas").select("numero, proxima_recarga").eq("estado", "activa")
+      .lte("proxima_recarga", limiteRecarga).order("proxima_recarga")).catch(() => []) as Promise<{ numero: string; proxima_recarga: string }[]>,
+    pagosDeTarjeta(),
+    // Los apartados vencidos pasan a revisión (también lo hace el servidor cada hora) y luego se cuentan.
+    rpc("revisar_apartados").catch(() => 0)
+      .then(() => db().from("apartados").select("id", { count: "exact", head: true }).eq("estado", "en_revision"))
+      .then((r) => r.count ?? 0),
+  ]);
   return {
     anual,
     realizadoMes,
@@ -78,12 +65,48 @@ async function cargar(hoy: string): Promise<Datos> {
     porCobrarCent: porCobrar.reduce((s, r) => s + r.saldo_cent, 0),
     porCobrarN: porCobrar.length,
     porEntregar: { n: porEntregar.length, proxima: porEntregar[0] },
-    apartadosRevision: apartadosRevision ?? 0,
+    apartadosRevision,
     cobrosVencidos: porCobrar.filter((r) => (r.dias_atraso ?? 0) > 0).length,
     porCerrar,
     recargas,
-    pagosTarjeta: pagosTarjeta.sort((a, b) => a.pago.localeCompare(b.pago)),
+    pagosTarjeta,
   };
+}
+
+/** Pagos de tarjeta no marcados que vencen en los próximos 7 días o ya vencieron. */
+async function pagosDeTarjeta(): Promise<Datos["pagosTarjeta"]> {
+  const out: Datos["pagosTarjeta"] = [];
+  try {
+    const [tjs, cs, ps] = await Promise.all([
+      consulta(db().from("tarjetas").select("id, alias, dia_corte, dia_limite").not("dia_corte", "is", null).not("dia_limite", "is", null)) as
+        Promise<{ id: string; alias: string; dia_corte: number; dia_limite: number }[]>,
+      consulta(db().from("compras").select("tarjeta_id, fecha_real, costo_total_cent, gastos_directos_cent").not("tarjeta_id", "is", null).eq("estado", "confirmada")) as
+        Promise<{ tarjeta_id: string; fecha_real: string; costo_total_cent: number; gastos_directos_cent: number }[]>,
+      consulta(db().from("tarjeta_pagos").select("tarjeta_id, fecha_corte")) as Promise<{ tarjeta_id: string; fecha_corte: string }[]>,
+    ]);
+    const limitePago = new Date(Date.parse(`${hoyMty()}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+    for (const t of tjs) {
+      const pers = periodos(cs.filter((c) => c.tarjeta_id === t.id).map((c) => ({ fecha_real: c.fecha_real, total_cent: c.costo_total_cent + c.gastos_directos_cent })), t.dia_corte, t.dia_limite);
+      for (const p of pers) {
+        if (p.pago && p.corte < hoyMty() && p.pago <= limitePago && !ps.some((x) => x.tarjeta_id === t.id && x.fecha_corte === p.corte)) {
+          out.push({ alias: t.alias, pago: p.pago, totalCent: p.totalCent });
+        }
+      }
+    }
+  } catch { /* sin permiso o sin tarjetas */ }
+  return out.sort((a, b) => a.pago.localeCompare(b.pago));
+}
+
+// Última versión del inicio guardada en este dispositivo: se muestra al instante mientras llega la nueva.
+const CLAVE_CACHE = "inicio:v1";
+function leerCache(hoy: string): Datos | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(CLAVE_CACHE) ?? "null") as { hoy: string; datos: Datos } | null;
+    return c && c.hoy === hoy ? c.datos : null;
+  } catch { return null; }
+}
+function guardarCache(hoy: string, datos: Datos) {
+  try { localStorage.setItem(CLAVE_CACHE, JSON.stringify({ hoy, datos })); } catch { /* sin espacio */ }
 }
 
 export default function Inicio() {
@@ -92,11 +115,17 @@ export default function Inicio() {
   const [error, setError] = useState<string | null>(null);
   const [privado, setPrivado] = useState(false);
   const [diasRespaldo, setDiasRespaldo] = useState<number | null>(0);
+  const [actualizando, setActualizando] = useState(false);
 
   useEffect(() => {
     setPrivado(localStorage.getItem("privado") === "1");
     setDiasRespaldo(diasDesdeRespaldo());
-    cargar(hoy).then(setDatos).catch((e) => setError(e.message));
+    const guardado = leerCache(hoy);
+    if (guardado) { setDatos(guardado); setActualizando(true); }
+    cargar(hoy)
+      .then((d) => { setDatos(d); guardarCache(hoy, d); })
+      .catch((e) => { if (!guardado) setError(e.message); })
+      .finally(() => setActualizando(false));
   }, [hoy]);
 
   useEffect(() => {
@@ -118,7 +147,7 @@ export default function Inicio() {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col pb-28">
       <header className="flex items-center justify-between px-4 pt-5 pb-3">
         <div>
-          <p className="text-[13px] text-[#5C6066] first-letter:uppercase">{fechaLarga(hoyMty())}</p>
+          <p className="text-[13px] text-[#5C6066] first-letter:uppercase">{fechaLarga(hoyMty())}{actualizando && <span className="normal-case"> · actualizando…</span>}</p>
           <h1 className="text-[26px] font-bold tracking-tight">Inicio</h1>
         </div>
         <button

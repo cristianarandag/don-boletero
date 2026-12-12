@@ -42,6 +42,7 @@ export default function Mas() {
 
   async function salir() {
     await db().auth.signOut();
+    try { localStorage.removeItem("inicio:v1"); } catch { /* nada */ }
     router.replace("/login");
     router.refresh();
   }
