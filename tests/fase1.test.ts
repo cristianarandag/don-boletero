@@ -876,3 +876,22 @@ describe("Entregas", () => {
     expect(await valor(db, `select count(*)::int from v_por_entregar where venta_id = $1`, [v])).toBe(1);
   });
 });
+
+describe("Cobro por venta", () => {
+  const cobrar = async (v: string) => valor<number>(db, `select count(*)::int from v_cuentas_por_cobrar where venta_id = $1`, [v]);
+  test("venta sin boletos pagada completa no queda por cobrar; a crédito sí; se puede desmarcar", async () => {
+    const base = { funcion_id: funcion, canal: "directa", contacto_id: cliente, fecha_real: "2027-01-06",
+      compromisos: [{ zona: "GNP 1", cantidad: 2, precio_unitario_cent: 150_000 }] };
+    const pagada = await valor<string>(db, `select registrar_venta_por_conseguir($1::jsonb)`, [JSON.stringify(base)]);
+    expect(await cobrar(pagada)).toBe(0);
+    const credito = await valor<string>(db, `select registrar_venta_por_conseguir($1::jsonb)`, [JSON.stringify({ ...base, pago: "credito" })]);
+    expect(await cobrar(credito)).toBe(1);
+    const abono = await valor<string>(db, `select registrar_venta_por_conseguir($1::jsonb)`, [JSON.stringify({ ...base, pago: "abono", abono_cent: 100_000 })]);
+    expect(await valor(db, `select saldo_cent::int from v_cuentas_por_cobrar where venta_id = $1`, [abono])).toBe(200_000);
+
+    expect(await valor(db, `select marcar_no_cobrada($1)`, [pagada])).toBe(1);
+    expect(await cobrar(pagada)).toBe(1);
+    await db.query(`select registrar_pago($1, 300000)`, [pagada]);
+    expect(await cobrar(pagada)).toBe(0);
+  });
+});

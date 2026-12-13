@@ -59,6 +59,9 @@ function VentaContenido() {
   const [guardando, setGuardando] = useState(false);
   const [hecho, setHecho] = useState<string | null>(null);
 
+  // Las plataformas no dan abonos: o ya pagaron o está pendiente.
+  useEffect(() => { if (canal === "plataforma" && pago === "abono") setPago("credito"); }, [canal, pago]);
+
   useEffect(() => {
     consulta(db().from("contactos").select("id, nombre").eq("es_cliente", true).order("nombre")).then(setContactos).catch(() => {});
     consulta(db().from("plataformas").select("id, nombre").eq("activa", true).in("uso", ["venta", "ambas"]).order("nombre")).then(setPlataformas).catch(() => {});
@@ -154,7 +157,7 @@ function VentaContenido() {
           fecha_real: fecha, folio_externo: folio.trim() || undefined, ...comprador(),
           boleto_ids: seleccion.map((b) => b.id),
           total_neto_cent: totalCent,
-          pago: canal === "plataforma" ? "completo" : pago, abono_cent: abonoCent,
+          pago, abono_cent: abonoCent,
           vence_cobro: pago !== "completo" && vence ? vence : undefined,
           estado_entrega: entrega,
         },
@@ -194,12 +197,17 @@ function VentaContenido() {
         setGuardando(false);
         return setError(`El total no se divide exacto entre ${nVenta}. Usa precio por boleto.`);
       }
+      let abonoPorConseguir: number | undefined;
+      if (pago === "abono") {
+        try { abonoPorConseguir = aCentavos(abono); } catch { setGuardando(false); return setError("Escribe el abono."); }
+      }
       await rpc("registrar_venta_por_conseguir", {
         p: {
           funcion_id: funcion!.id, canal,
           contacto_id: canal === "directa" ? contactoId : undefined,
           plataforma_id: canal === "plataforma" ? plataformaId : undefined,
           fecha_real: fecha, folio_externo: folio.trim() || undefined, ...comprador(),
+          pago, abono_cent: abonoPorConseguir, vence_cobro: pago !== "completo" && vence ? vence : undefined,
           compromisos: [{ zona: zona.trim(), cantidad: nVenta, precio_unitario_cent: precioUnit, fecha_compromiso: fechaCompromiso || undefined }],
         },
       });
@@ -352,17 +360,18 @@ function VentaContenido() {
         {perdida && <span className="text-xs text-[#8A1C1C]">Vendes por debajo del costo. Puedes continuar.</span>}
       </div>
 
-      {canal === "directa" && (
-        <Campo etiqueta="Pago">
-          <Segmentado etiquetaAccesible="Pago" opciones={[{ valor: "completo", texto: "Completo" }, { valor: "credito", texto: "Crédito" }, { valor: "abono", texto: "Con abono" }]} valor={pago} onCambio={setPago} />
+      <Campo etiqueta={canal === "plataforma" ? "¿Ya te pagó la plataforma?" : "Pago"}
+        ayuda={pago === "completo" ? undefined : "Aparecerá en Ventas › Por cobrar hasta que registres el pago."}>
+          {canal === "plataforma"
+            ? <Segmentado etiquetaAccesible="Pago" opciones={[{ valor: "completo", texto: "Ya me pagó" }, { valor: "credito", texto: "Pendiente" }]} valor={pago === "abono" ? "credito" : pago} onCambio={setPago} />
+            : <Segmentado etiquetaAccesible="Pago" opciones={[{ valor: "completo", texto: "Completo" }, { valor: "credito", texto: "Crédito" }, { valor: "abono", texto: "Con abono" }]} valor={pago} onCambio={setPago} />}
           {pago !== "completo" && (
             <div className="grid grid-cols-2 gap-2">
               {pago === "abono" && <input aria-label="Abono hoy" placeholder="Abono hoy" inputMode="decimal" className={`${claseInput} num`} value={abono} onChange={(e) => setAbono(e.target.value)} />}
-              <input aria-label="El saldo vence" type="date" className={claseInput} value={vence} onChange={(e) => setVence(e.target.value)} />
+              <input aria-label={canal === "plataforma" ? "Fecha en que esperas el pago" : "El saldo vence"} type="date" className={`${claseInput} campo-fecha`} value={vence} onChange={(e) => setVence(e.target.value)} />
             </div>
           )}
-        </Campo>
-      )}
+      </Campo>
       {canal === "plataforma" && <span className="text-xs text-[#6B6559]">Solo el ingreso neto que esperas recibir; no hace falta desglosar comisiones.</span>}
 
       {!sinBoletos && (

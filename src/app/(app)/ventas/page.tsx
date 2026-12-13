@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { consulta, db, rpc } from "@/lib/datos";
 import { diasHasta, fechaCorta, fechaHoraCorta, hoyMty } from "@/lib/fechas";
-import { aCentavos } from "@/lib/finanzas";
+import { aCentavos, formatoMXN } from "@/lib/finanzas";
 import { Aviso, Cargando, Monto, Pantalla, Tarjeta, claseInput } from "@/components/ui";
 import { EditarVenta } from "@/components/EditarVenta";
 import { useRol } from "@/lib/rol";
@@ -30,11 +30,12 @@ type VentaDetalle = {
   contactos: { nombre: string; telefono: string | null } | null; plataformas: { nombre: string } | null;
   funciones: { id: string; fecha_hora: string; eventos: { nombre: string }; };
   venta_boletos: VentaBoleto[];
+  pagos: { monto_cent: number; anulado: boolean; fecha: string }[];
 };
 
 const SELECT_VENTA =
   "id, folio_interno, folio_externo, canal, estado, estado_entrega, contacto_id, vence_cobro, comprador_nombre, comprador_correo, comprador_telefono, total_neto_cent, fecha_real, " +
-  "contactos(nombre, telefono), plataformas(nombre), funciones(id, fecha_hora, eventos(nombre)), " +
+  "contactos(nombre, telefono), plataformas(nombre), funciones(id, fecha_hora, eventos(nombre)), pagos(monto_cent, anulado, fecha), " +
   "venta_boletos(boleto_id, entregado, entregado_en, activo, precio_asignado_cent, boletos(seccion, fila, asiento, costo_cent, " +
   "compras(id, folio_interno, folio_externo, plataformas(nombre), contactos(nombre), cuentas_plataforma(identificador, correos(email)))))";
 
@@ -141,8 +142,58 @@ function Fila2({ etiqueta, children }: { etiqueta: string; children: React.React
   );
 }
 
+/** Pastilla de cobro: pagada (verde), abonada (mostaza) o sin pagar (rojo). */
+function EstadoCobro({ saldo, cobrado }: { saldo: number; cobrado: number }) {
+  if (saldo <= 0) return <span className="rounded-md bg-[#EAF3EE] px-1.5 py-0.5 text-[11px] font-semibold text-[#2F6B45]">Pagada</span>;
+  if (cobrado > 0) return <span className="rounded-md bg-[#FBF1DE] px-1.5 py-0.5 text-[11px] font-semibold text-[#8A5A0B]">Abonada</span>;
+  return <span className="rounded-md bg-[#FBECEC] px-1.5 py-0.5 text-[11px] font-semibold text-[#A3232A]">Sin pagar</span>;
+}
+
+/** Marcar pagada (o registrar un abono) y, si fue por error, regresarla a "por cobrar". */
+function AccionesCobro({ v, saldo, cobrado, recargar }: { v: VentaDetalle; saldo: number; cobrado: number; recargar: () => void }) {
+  const [abono, setAbono] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  if (v.estado === "anulada") return null;
+
+  async function hacer(f: () => Promise<unknown>) {
+    setError(null); setOcupado(true);
+    try { await f(); setAbono(null); recargar(); } catch (e) { setError((e as Error).message); }
+    setOcupado(false);
+  }
+  const pagar = (cent: number) => hacer(() => rpc("registrar_pago", { p_venta_id: v.id, p_monto_cent: cent, p_fecha: hoyMty() }));
+
+  return (
+    <div className="flex flex-col gap-2">
+      {saldo > 0 ? (
+        abono === null ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button disabled={ocupado} onClick={() => pagar(saldo)} className="min-h-11 rounded-[10px] bg-[#2F6B45] text-sm font-semibold text-white disabled:opacity-50">Marcar pagada</button>
+            <button disabled={ocupado} onClick={() => setAbono("")} className="min-h-11 rounded-[10px] border border-[#DDD7CB] text-sm">Registrar abono</button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+            <input aria-label="Monto del abono" placeholder={`Hasta ${formatoMXN(saldo)}`} inputMode="decimal" autoFocus className={`${claseInput} num`} value={abono} onChange={(e) => setAbono(e.target.value)} />
+            <button disabled={ocupado} onClick={() => { let c: number; try { c = aCentavos(abono); } catch { return setError("Escribe el monto."); } pagar(c); }}
+              className="min-h-12 rounded-xl bg-[#2F6B45] px-4 text-sm font-semibold text-white disabled:opacity-50">Abonar</button>
+            <button onClick={() => setAbono(null)} className="min-h-12 rounded-xl border border-[#DDD7CB] px-3 text-sm">✕</button>
+          </div>
+        )
+      ) : null}
+      {cobrado > 0 && (
+        <button disabled={ocupado} onClick={() => {
+          if (window.confirm(`¿Marcar ${v.folio_interno} como no pagada? Lo cobrado (${formatoMXN(cobrado)}) se anula y la venta regresa a Por cobrar.`)) {
+            hacer(() => rpc("marcar_no_cobrada", { p_venta_id: v.id }));
+          }
+        }} className="min-h-9 self-start text-xs font-semibold text-[#A3232A]">{saldo > 0 ? "Quitar los abonos" : "Marcar como no pagada"}</button>
+      )}
+      {error && <Aviso tono="error">{error}</Aviso>}
+    </div>
+  );
+}
+
 /** Tarjeta de venta: resumen siempre visible; al tocarla muestra comprador y de qué orden de compra sale cada boleto. */
-function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; acciones?: React.ReactNode; extra?: React.ReactNode; recargar: () => void }) {
+function TarjetaVenta({ v, acciones, extra, recargar, cobroAfuera }: { v: VentaDetalle; acciones?: React.ReactNode; extra?: React.ReactNode; recargar: () => void; cobroAfuera?: boolean }) {
   const esAdmin = useRol() === "administrador";
   const [abierta, setAbierta] = useState(false);
   const [editando, setEditando] = useState(false);
@@ -158,6 +209,8 @@ function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; accio
     porOrden.get(c.id)!.boletos.push(vb);
   }
   const ganancia = activos.reduce((s, b) => s + b.precio_asignado_cent - b.boletos.costo_cent, 0);
+  const cobrado = (v.pagos ?? []).filter((p) => !p.anulado).reduce((s, p) => s + p.monto_cent, 0);
+  const saldo = v.total_neto_cent - cobrado;
 
   return (
     <Tarjeta className="flex flex-col gap-2.5">
@@ -174,9 +227,12 @@ function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; accio
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B6559" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className={`mt-1 transition-transform ${abierta ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
           </span>
         </div>
-        <div className="flex justify-between text-xs text-[#6B6559]">
-          <span>{v.folio_interno}{v.folio_externo ? ` · orden ${v.folio_externo}` : ""}{faltan > 0 ? ` · ${faltan} por entregar` : " · entregada"}</span>
-          <Monto cent={v.total_neto_cent} className="font-semibold text-[#1B1814]" />
+        <div className="flex items-center justify-between gap-2 text-xs text-[#6B6559]">
+          <span className="min-w-0 truncate">{v.folio_interno}{v.folio_externo ? ` · orden ${v.folio_externo}` : ""}{v.estado === "por_conseguir" ? " · sin boletos" : faltan > 0 ? ` · ${faltan} por entregar` : " · entregada"}</span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <EstadoCobro saldo={saldo} cobrado={cobrado} />
+            <Monto cent={v.total_neto_cent} className="font-semibold text-[#1B1814]" />
+          </span>
         </div>
       </button>
 
@@ -230,8 +286,11 @@ function TarjetaVenta({ v, acciones, extra, recargar }: { v: VentaDetalle; accio
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6559]">Números</span>
             <Fila2 etiqueta="Total"><Monto cent={v.total_neto_cent} /></Fila2>
+            <Fila2 etiqueta="Cobrado"><Monto cent={cobrado} /></Fila2>
+            {saldo > 0 && <Fila2 etiqueta="Te deben"><Monto cent={saldo} className="text-[#A3232A]" /></Fila2>}
             <Fila2 etiqueta="Ganancia de estos boletos"><Monto cent={ganancia} className={ganancia < 0 ? "text-[#8A1C1C]" : "text-[#2F6B45]"} /></Fila2>
           </div>
+          {!cobroAfuera && <AccionesCobro v={v} saldo={saldo} cobrado={cobrado} recargar={recargar} />}
           {extra}
           {editando ? (
             <EditarVenta
@@ -435,7 +494,7 @@ function Todas({ version, recargar, texto }: { version: number; recargar: () => 
 }
 
 function PorCobrar({ version, recargar, texto }: { version: number; recargar: () => void; texto: string }) {
-  const { datos, error, setError } = useCarga(async () => {
+  const { datos, error } = useCarga(async () => {
     const filas = await consulta(db().from("v_cuentas_por_cobrar").select("venta_id, folio_interno, total_neto_cent, cobrado_cent, saldo_cent, vence_cobro, dias_atraso"));
     if (filas.length === 0) return [];
     const ventas = await cargarVentas(filas.map((f) => f.venta_id));
@@ -443,23 +502,16 @@ function PorCobrar({ version, recargar, texto }: { version: number; recargar: ()
     return filas.map((f) => ({ ...f, venta: porId.get(f.venta_id)! })).sort((a, b) => (b.dias_atraso ?? 0) - (a.dias_atraso ?? 0));
   }, [version]);
 
-  async function abonar(ventaId: string, saldo: number) {
-    const texto = window.prompt(`¿Cuánto te pagaron? Saldo: $${(saldo / 100).toLocaleString("es-MX")}`);
-    if (!texto) return;
-    try { await rpc("registrar_pago", { p_venta_id: ventaId, p_monto_cent: aCentavos(texto), p_fecha: hoyMty() }); recargar(); }
-    catch (e) { setError((e as Error).message); }
-  }
-
   if (error) return <Aviso tono="error">{error}</Aviso>;
   if (!datos) return <Cargando />;
   if (datos.length === 0) return <Aviso>No hay saldos pendientes de cobro.</Aviso>;
   const lista = datos.filter((d) => coincideVenta(texto, d.venta));
   return (
     <>
-      <span className="text-xs text-[#6B6559]">Total por cobrar: <Monto cent={datos.reduce((s, d) => s + d.saldo_cent, 0)} className="font-semibold text-[#1B1814]" /></span>
+      <span className="text-xs text-[#6B6559]">Ventas que todavía no te pagan completas. Total por cobrar: <Monto cent={datos.reduce((s, d) => s + d.saldo_cent, 0)} className="font-semibold text-[#1B1814]" /></span>
       {lista.length === 0 && <Aviso>Ninguna venta coincide con la búsqueda.</Aviso>}
       {lista.map((d) => (
-        <TarjetaVenta key={d.venta_id} v={d.venta} recargar={recargar} acciones={
+        <TarjetaVenta key={d.venta_id} v={d.venta} recargar={recargar} cobroAfuera acciones={
           <>
             <div className="grid grid-cols-3 gap-2 text-xs text-[#6B6559]">
               <span className="flex flex-col">Total<Monto cent={d.total_neto_cent} className="text-sm font-semibold text-[#1B1814]" /></span>
@@ -468,7 +520,7 @@ function PorCobrar({ version, recargar, texto }: { version: number; recargar: ()
             </div>
             {(d.dias_atraso ?? 0) > 0 && <span className="text-xs font-semibold text-[#8A1C1C]">{d.dias_atraso} días de atraso</span>}
             {d.vence_cobro && <span className="text-xs text-[#6B6559]">Vence el {fechaCorta(`${d.vence_cobro}T12:00:00Z`)}</span>}
-            <button onClick={() => abonar(d.venta_id, d.saldo_cent)} className="min-h-11 rounded-[10px] bg-[#B3262B] text-sm font-semibold text-white">Registrar pago</button>
+            <AccionesCobro v={d.venta} saldo={d.saldo_cent} cobrado={d.cobrado_cent} recargar={recargar} />
           </>
         } />
       ))}
