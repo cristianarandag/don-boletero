@@ -585,7 +585,9 @@ function PorConseguir({ version, recargar, texto }: { version: number; recargar:
     if (filas.length === 0) return [];
     const ventas = await consulta(db().from("ventas").select(SELECT_VENTA).in("id", filas.map((f) => f.venta_id))) as unknown as VentaDetalle[];
     const porId = new Map(ventas.map((v) => [v.id, v]));
-    return filas.map((f) => ({ ...f, venta: porId.get(f.venta_id)! }));
+    // La más reciente primero: el folio V-xxxxx crece con cada venta registrada.
+    return filas.map((f) => ({ ...f, venta: porId.get(f.venta_id)! }))
+      .sort((a, b) => b.folio_interno.localeCompare(a.folio_interno));
   }, [version]);
   const [asignando, setAsignando] = useState<{ compromiso: Compromiso; disponibles: Disponible[]; elegidos: Set<string> } | null>(null);
 
