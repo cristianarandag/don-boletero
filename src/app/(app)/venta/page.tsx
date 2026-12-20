@@ -44,7 +44,7 @@ function VentaContenido() {
   const [plataformaId, setPlataformaId] = useState("");
   const [modoPrecio, setModoPrecio] = useState<"total" | "unitario">("total");
   const [precio, setPrecio] = useState("");
-  const [pago, setPago] = useState<"completo" | "credito" | "abono">("completo");
+  const [pago, setPago] = useState<"completo" | "credito" | "abono">("credito"); // Por defecto el pago queda pendiente hasta que lo marques
   const [abono, setAbono] = useState("");
   const [vence, setVence] = useState("");
   const [entrega, setEntrega] = useState<"pendiente" | "entregada">("pendiente");
@@ -220,7 +220,7 @@ function VentaContenido() {
     return (
       <Pantalla titulo="Listo" cerrarA="/">
         <Aviso tono="bien">{hecho}</Aviso>
-        <BotonPrincipal onClick={() => { setHecho(null); setPrecio(""); setAbono(""); setFolio(""); setCompradorNombre(""); setCompradorDato(""); setApartarMin(null); cargarBoletos(funcion); }}>Otra venta del mismo evento</BotonPrincipal>
+        <BotonPrincipal onClick={() => { setHecho(null); setPrecio(""); setAbono(""); setPago("credito"); setFolio(""); setCompradorNombre(""); setCompradorDato(""); setApartarMin(null); cargarBoletos(funcion); }}>Otra venta del mismo evento</BotonPrincipal>
         <Link href="/ventas" className="flex min-h-12 items-center justify-center text-[15px] font-semibold text-[#B3262B]">Ir a ventas</Link>
       </Pantalla>
     );
